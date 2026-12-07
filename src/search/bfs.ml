@@ -100,7 +100,22 @@ module Make (Node : NODE) = struct
     if Node.compare start goal = 0 then Some [ start ]
     else advance (Fifo.singleton start) (Map.singleton start None)
 
-  let distances ~neighbors:_ _start = failwith "Bfs.distances: not implemented"
+  let distances ~neighbors start =
+    let rec advance queue dist acc =
+      match Fifo.pop queue with
+      | None -> List.rev acc
+      | Some (u, queue) ->
+          let d = Map.find u dist in
+          let queue, dist =
+            List.fold_left
+              (fun (queue, dist) v ->
+                if Map.mem v dist then (queue, dist)
+                else (Fifo.push v queue, Map.add v (d + 1) dist))
+              (queue, dist) (neighbors u)
+          in
+          advance queue dist ((u, d) :: acc)
+    in
+    advance (Fifo.singleton start) (Map.singleton start 0) []
 
   module Paths (S : SEMIRING) = struct
     type summary = { distance : int; value : S.t }

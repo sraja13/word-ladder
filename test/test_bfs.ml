@@ -143,6 +143,26 @@ let semiring_tests =
           (times 0.1 0.4) );
     ]
 
+(** [random_graph ~nodes ~edges ~seed] is an undirected graph on
+    [0, nodes) built from a plain linear congruential generator, so it is the
+    same graph on every run and on every machine. It gives the cross-check
+    below more shapes to work on than the hand-built graphs do, without
+    turning into a different test each time it runs. *)
+let random_graph ~nodes ~edges ~seed =
+  let state = ref seed in
+  let next bound =
+    state := ((!state * 1103515245) + 12345) land 0x3FFFFFFF;
+    !state mod bound
+  in
+  let rec build n acc =
+    if n = 0 then acc
+    else
+      let a = next nodes in
+      let b = next nodes in
+      build (n - 1) ((a, b) :: acc)
+  in
+  undirected (build edges [])
+
 (* ------------------------------------------------------------------ *)
 (* shortest_path                                                     *)
 (* ------------------------------------------------------------------ *)
@@ -229,5 +249,91 @@ let shortest_path_tests =
         (Option.get (Bfs_int.shortest_path ~neighbors:ring 0 2)) );
   ]
 
-let suite = "Search.Bfs" >::: semiring_tests @ shortest_path_tests
+(* ------------------------------------------------------------------ *)
+(* distances                                                         *)
+(* ------------------------------------------------------------------ *)
+
+(** [assert_by_distance ds] fails unless [ds] is in non-decreasing order of
+    distance, which is the order {!Search.Bfs.Make.distances} promises. *)
+let assert_by_distance ds =
+  ignore
+    (List.fold_left
+       (fun previous (_, d) ->
+         assert_bool "distances are out of order" (previous <= d);
+         d)
+       0 ds)
+
+let distances_tests =
+  [
+    ( "distances: every word of the cold to warm graph" >:: fun _ ->
+      assert_equal ~printer:show_distances
+        [
+          ("cold", 0);
+          ("cord", 1);
+          ("wold", 1);
+          ("card", 2);
+          ("word", 2);
+          ("ward", 3);
+          ("warm", 4);
+        ]
+        (Bfs_string.distances ~neighbors:cold_warm "cold") );
+    ( "distances: the start is included at distance 0" >:: fun _ ->
+      match Bfs_string.distances ~neighbors:cold_warm "word" with
+      | ("word", 0) :: _ -> ()
+      | ds -> assert_failure ("expected word at 0, got " ^ show_distances ds) );
+    ( "distances: in increasing order of distance" >:: fun _ ->
+      assert_by_distance (Bfs_string.distances ~neighbors:cold_warm "cold");
+      assert_by_distance
+        (Bfs_int.distances ~neighbors:(random_graph ~nodes:60 ~edges:90 ~seed:7) 0)
+    );
+    ( "distances: unreachable nodes are left out" >:: fun _ ->
+      assert_equal ~printer:show_distances
+        [ ("a", 0); ("b", 1); ("c", 2) ]
+        (Bfs_string.distances ~neighbors:split_graph "a") );
+    ( "distances: a node with no neighbors is alone at 0" >:: fun _ ->
+      assert_equal ~printer:show_distances
+        [ ("a", 0) ]
+        (Bfs_string.distances ~neighbors:(fun _ -> []) "a") );
+    ( "distances: follows edges only forwards" >:: fun _ ->
+      let one_way = adjacency [ ("a", "b"); ("b", "c") ] in
+      assert_equal ~printer:show_distances
+        [ ("a", 0); ("b", 1); ("c", 2) ]
+        (Bfs_string.distances ~neighbors:one_way "a");
+      assert_equal ~printer:show_distances
+        [ ("c", 0) ]
+        (Bfs_string.distances ~neighbors:one_way "c") );
+    ( "distances: agree with the length of shortest_path" >:: fun _ ->
+      (* The two searches are written separately, so checking them against
+         each other catches a mistake in either one. *)
+      let neighbors = random_graph ~nodes:60 ~edges:90 ~seed:11 in
+      let reached = Bfs_int.distances ~neighbors 0 in
+      List.iter
+        (fun (node, d) ->
+          match Bfs_int.shortest_path ~neighbors 0 node with
+          | None ->
+              assert_failure
+                (string_of_int node ^ " has a distance but no path")
+          | Some path ->
+              assert_equal
+                ~msg:("path length to " ^ string_of_int node)
+                ~printer:string_of_int d
+                (List.length path - 1))
+        reached;
+      (* And nothing outside that set has a path at all. *)
+      let rec check node =
+        if node < 60 then begin
+          if not (List.mem_assoc node reached) then
+            assert_equal
+              ~msg:(string_of_int node ^ " is unreachable")
+              ~printer:show_path None
+              (Option.map (List.map string_of_int)
+                 (Bfs_int.shortest_path ~neighbors 0 node));
+          check (node + 1)
+        end
+      in
+      check 0 );
+  ]
+
+let suite =
+  "Search.Bfs" >::: semiring_tests @ shortest_path_tests @ distances_tests
 let () = run_test_tt_main suite
