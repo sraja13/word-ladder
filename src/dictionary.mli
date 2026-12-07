@@ -42,5 +42,5 @@ val words_of_length : t -> int -> string list
 val neighbors : t -> string -> string list
 (** [neighbors dict word] is every word in [dict] that differs from [word] in
     exactly one position, in alphabetical order. [word] itself does not need to
-    be in [dict]. Implemented with wildcard buckets (["c_ld"] maps to
+    be in [dict]. Implemented with wildcard buckets (["co_d"] maps to
     [["cold"; "cord"]]), so it takes O(L log n) for a word of length L. *)

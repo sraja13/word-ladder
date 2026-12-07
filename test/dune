@@ -9,7 +9,5 @@
  (names test_dictionary)
  (modules test_dictionary)
  (libraries word_ladder ounit2 qcheck-core qcheck-ounit)
- ; Delete the next line once src/dictionary.ml exists.
- (build_if false)
  (deps
   (glob_files ../data/*.txt)))

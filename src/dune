@@ -3,4 +3,6 @@
  (libraries search yojson)
  (preprocess
   (pps ppx_deriving_yojson))
- (modules_without_implementation dictionary ladder solver puzzle game api))
+ (instrumentation
+  (backend bisect_ppx_ng))
+ (modules_without_implementation ladder solver puzzle game api))
