@@ -121,18 +121,55 @@ let float_equal a b = Float.abs (a -. b) <= 1e-12
 
 module Count_laws = Semiring_laws (Search.Bfs.Count)
 module Sum_product_laws = Semiring_laws (Search.Bfs.Sum_product)
+module Max_product_laws = Semiring_laws (Search.Bfs.Max_product)
+
+(** The pair of two semirings has to be a semiring itself, or one search with
+    [Product] would not give what two separate searches give. *)
+module Count_and_best = Search.Bfs.Product (Search.Bfs.Count) (Search.Bfs.Max_product)
+module Count_and_best_laws = Semiring_laws (Count_and_best)
+
+let pair_equal (a, b) (a', b') = int_equal a a' && float_equal b b'
+
+let show_pair (a, b) =
+  Printf.sprintf "(%s, %s)" (string_of_int a) (string_of_float b)
 
 let semiring_tests =
   Count_laws.tests ~name:"Count" ~equal:int_equal ~show:string_of_int
     [ 0; 1; 2; 3; 7 ]
   @ Sum_product_laws.tests ~name:"Sum_product" ~equal:float_equal
       ~show:string_of_float [ 0.; 1.; 0.1; 0.4; 2.5 ]
+  (* Max_product is documented over non-negative floats: with a negative
+     weight, zero would stop being the identity for max. *)
+  @ Max_product_laws.tests ~name:"Max_product" ~equal:float_equal
+      ~show:string_of_float [ 0.; 1.; 0.1; 0.4; 2.5 ]
+  @ Count_and_best_laws.tests ~name:"Product(Count)(Max_product)"
+      ~equal:pair_equal ~show:show_pair
+      [ (0, 0.); (1, 1.); (2, 0.1); (3, 0.4) ]
   @ [
       ("Count: counts with + and *" >:: fun _ ->
          assert_equal ~printer:string_of_int 0 Search.Bfs.Count.zero;
          assert_equal ~printer:string_of_int 1 Search.Bfs.Count.one;
          assert_equal ~printer:string_of_int 5 (Search.Bfs.Count.plus 2 3);
          assert_equal ~printer:string_of_int 6 (Search.Bfs.Count.times 2 3));
+      ( "Max_product: keeps the better of two weighted paths" >:: fun _ ->
+        let open Search.Bfs.Max_product in
+        assert_equal ~printer:string_of_float 0. zero;
+        assert_equal ~printer:string_of_float 1. one;
+        assert_equal ~msg:"plus keeps the larger" ~cmp:float_equal
+          ~printer:string_of_float 0.4 (plus 0.1 0.4);
+        assert_equal ~msg:"times multiplies" ~cmp:float_equal
+          ~printer:string_of_float 0.04 (times 0.1 0.4) );
+      ( "Product: works on each side independently" >:: fun _ ->
+        assert_equal ~cmp:pair_equal ~printer:show_pair (0, 0.)
+          Count_and_best.zero;
+        assert_equal ~cmp:pair_equal ~printer:show_pair (1, 1.)
+          Count_and_best.one;
+        assert_equal ~msg:"plus adds counts and maximizes weights"
+          ~cmp:pair_equal ~printer:show_pair (5, 0.4)
+          (Count_and_best.plus (2, 0.1) (3, 0.4));
+        assert_equal ~msg:"times multiplies both" ~cmp:pair_equal
+          ~printer:show_pair (6, 0.04)
+          (Count_and_best.times (2, 0.1) (3, 0.4)) );
       ( "Sum_product: adds and multiplies weights" >:: fun _ ->
         let open Search.Bfs.Sum_product in
         assert_equal ~printer:string_of_float 0. zero;
@@ -432,8 +469,120 @@ let paths_count_tests =
         ~printer:(show_list quote) (List.sort_uniq compare !calls) sorted );
   ]
 
+(* ------------------------------------------------------------------ *)
+(* Paths over the weighted semirings                                 *)
+(* ------------------------------------------------------------------ *)
+
+module Weighted = Bfs_string.Paths (Search.Bfs.Sum_product)
+module Best = Bfs_string.Paths (Search.Bfs.Max_product)
+module Both = Bfs_string.Paths (Count_and_best)
+
+(** Stand-in familiarity weights for the words of {!cold_warm}: the tiers
+    {!Dictionary.familiarity} will hand out, assigned here by hand so the
+    expected values below can be worked out on paper. *)
+let familiarity = function
+  | "cord" | "card" | "ward" -> 0.4
+  | "wold" -> 0.1
+  | _ -> 1.0
+
+(* The three shortest ladders from cold to warm, with the product of their
+   interior words' weights:
+
+     cold cord card ward warm   0.4 * 0.4 * 0.4 = 0.064
+     cold cord word ward warm   0.4 * 1.0 * 0.4 = 0.16
+     cold wold word ward warm   0.1 * 1.0 * 0.4 = 0.04
+
+   So Sum_product gives warm 0.064 + 0.16 + 0.04 = 0.264, and Max_product
+   gives it the best single ladder, 0.16. A one-step word keeps value 1.0
+   either way: a ladder with no interior word has no weights to multiply. *)
+let expected_weighted =
+  [
+    ("cold", 0, 1.0);
+    ("cord", 1, 1.0);
+    ("wold", 1, 1.0);
+    ("card", 2, 0.4);
+    ("word", 2, 0.5);
+    ("ward", 3, 0.66);
+    ("warm", 4, 0.264);
+  ]
+
+let expected_best =
+  [
+    ("cold", 0, 1.0);
+    ("cord", 1, 1.0);
+    ("wold", 1, 1.0);
+    ("card", 2, 0.4);
+    ("word", 2, 0.4);
+    ("ward", 3, 0.4);
+    ("warm", 4, 0.16);
+  ]
+
+let show_weighted =
+  show_list (fun (w, d, v) ->
+      Printf.sprintf "%s -> %d step(s), %s" (quote w) d (string_of_float v))
+
+let weighted_equal =
+  List.for_all2 (fun (w, d, v) (w', d', v') ->
+      String.equal w w' && Int.equal d d' && float_equal v v')
+
+let paths_weighted_tests =
+  [
+    ( "Paths(Sum_product): the weighted number of ladders" >:: fun _ ->
+      assert_equal ~cmp:weighted_equal ~printer:show_weighted expected_weighted
+        (Weighted.summarize ~neighbors:cold_warm ~weight:familiarity "cold"
+        |> List.map (fun (w, (s : Weighted.summary)) ->
+               (w, s.distance, s.value))) );
+    ( "Paths(Max_product): the weight of the best single ladder" >:: fun _ ->
+      assert_equal ~cmp:weighted_equal ~printer:show_weighted expected_best
+        (Best.summarize ~neighbors:cold_warm ~weight:familiarity "cold"
+        |> List.map (fun (w, (s : Best.summary)) -> (w, s.distance, s.value)))
+    );
+    ( "Paths(Max_product): ignores a worse ladder however it is found"
+    >:: fun _ ->
+      (* cold to word two ways: through cord at 0.4 and through wold at 0.1.
+         Whichever the search reaches first, the answer is the better one. *)
+      let value_of weight word =
+        (List.assoc word
+           (Best.summarize ~neighbors:cold_warm ~weight "cold")
+          : Best.summary)
+          .value
+      in
+      assert_equal ~cmp:float_equal ~printer:string_of_float 0.4
+        (value_of familiarity "word");
+      (* Swap the two so the better one is now the second to be found. *)
+      let swapped = function
+        | "cord" -> 0.1
+        | "wold" -> 0.4
+        | word -> familiarity word
+      in
+      assert_equal ~cmp:float_equal ~printer:string_of_float 0.4
+        (value_of swapped "word") );
+    ( "Paths(Product): one search gives what two searches give" >:: fun _ ->
+      (* This is the point of Product: Solver.stats_from needs the number of
+         ladders and the best one, and pays for a single search. *)
+      let both =
+        Both.summarize ~neighbors:cold_warm
+          ~weight:(fun word -> (Search.Bfs.Count.one, familiarity word))
+          "cold"
+      in
+      let counts = ways_of ~neighbors:cold_warm "cold" in
+      let best = Best.summarize ~neighbors:cold_warm ~weight:familiarity "cold" in
+      assert_equal ~msg:"same words, same distances" ~printer:show_distances
+        (List.map (fun (w, (s : Ways.summary)) -> (w, s.distance)) counts)
+        (List.map (fun (w, (s : Both.summary)) -> (w, s.distance)) both);
+      List.iter2
+        (fun (word, (s : Both.summary)) ((_, (c : Ways.summary)), (_, (b : Best.summary))) ->
+          assert_equal ~msg:("count for " ^ word) ~cmp:pair_equal
+            ~printer:show_pair (c.value, b.value) s.value)
+        both
+        (List.combine counts best);
+      assert_equal ~msg:"three ladders to warm, best worth 0.16"
+        ~cmp:pair_equal ~printer:show_pair (3, 0.16)
+        (List.assoc "warm" both : Both.summary).value );
+  ]
+
 let suite =
   "Search.Bfs"
   >::: semiring_tests @ shortest_path_tests @ distances_tests
-        @ paths_count_tests
+        @ paths_count_tests @ paths_weighted_tests
 let () = run_test_tt_main suite
