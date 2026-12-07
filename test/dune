@@ -10,6 +10,11 @@
  (modules test_ladder)
  (libraries word_ladder ounit2))
 
+(test
+ (name test_puzzle)
+ (modules test_puzzle)
+ (libraries word_ladder ounit2))
+
 (tests
  (names test_dictionary)
  (modules test_dictionary)
