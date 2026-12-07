@@ -10,7 +10,7 @@ let dict =
     [ "cold"; "cord"; "card"; "ward"; "warm"; "word"; "wold"; "gold"
     ; "colds"; "cat" ]
 
-(* Calls [f] with the path of a temporary file containing [text]. *)
+(* Runs [f] on a temp file containing [text]. *)
 let with_file ctxt text f =
   let path, channel = bracket_tmpfile ctxt in
   output_string channel text;
@@ -22,6 +22,7 @@ let assert_sys_error f =
   | _ -> assert_failure "expected Sys_error"
   | exception Sys_error _ -> ()
 
+(* Cleans up the input words. *)
 let test_of_words _ =
   let messy =
     Dictionary.of_words [ "Cold"; "COLD"; "cold"; "don't"; "a b"; "abc1"; "" ]
@@ -32,12 +33,14 @@ let test_of_words _ =
   assert_equal ~printer:string_of_int 0
     (Dictionary.size (Dictionary.of_words []))
 
+(* Finds only real words. *)
 let test_mem _ =
   assert_equal true (Dictionary.mem dict "cord");
   assert_equal false (Dictionary.mem dict "cald");
   assert_equal false (Dictionary.mem dict "col");
   assert_equal false (Dictionary.mem dict "")
 
+(* Filters by length, sorted. *)
 let test_words_of_length _ =
   assert_words
     [ "card"; "cold"; "cord"; "gold"; "ward"; "warm"; "wold"; "word" ]
@@ -45,14 +48,17 @@ let test_words_of_length _ =
   assert_words [ "cat" ] (Dictionary.words_of_length dict 3);
   assert_words [] (Dictionary.words_of_length dict 7)
 
+(* Finds words one letter away. *)
 let test_neighbors _ =
   assert_words [ "cord"; "gold"; "wold" ] (Dictionary.neighbors dict "cold");
   assert_words [ "card"; "cold"; "word" ] (Dictionary.neighbors dict "cord");
   assert_words [] (Dictionary.neighbors dict "cat")
 
+(* Works for non-words too. *)
 let test_neighbors_of_unknown_word _ =
   assert_words [ "card"; "cold" ] (Dictionary.neighbors dict "cald")
 
+(* Reads a word file. *)
 let test_load ctxt =
   with_file ctxt "cold\nCord\ndon't\n" (fun path ->
       let loaded = Dictionary.load path in
@@ -60,6 +66,7 @@ let test_load ctxt =
       assert_equal true (Dictionary.mem loaded "cord"));
   assert_sys_error (fun () -> Dictionary.load "no_such_file.txt")
 
+(* Common words score higher. *)
 let test_familiarity _ =
   assert_float 0.1 (Dictionary.familiarity dict "cold");
   let counted =
@@ -76,6 +83,7 @@ let test_familiarity _ =
   assert_equal false (Dictionary.mem counted "zebra");
   assert_equal (Dictionary.size dict) (Dictionary.size counted)
 
+(* Reads a count file. *)
 let test_load_frequencies ctxt =
   with_file ctxt "cold\t900\ncord\t50\n" (fun path ->
       let counted = Dictionary.load_frequencies dict path in
@@ -84,6 +92,7 @@ let test_load_frequencies ctxt =
   assert_sys_error (fun () ->
       Dictionary.load_frequencies dict "no_such_file.txt")
 
+(* Rejects bad lines. *)
 let test_malformed_frequencies ctxt =
   List.iter
     (fun text ->
@@ -93,6 +102,7 @@ let test_malformed_frequencies ctxt =
           | exception Failure _ -> ()))
     [ "cold\n"; "cold\tmany\n"; "cold\t9\t9\n" ]
 
+(* Checks the real word lists. *)
 let test_real_lists _ =
   let full = Dictionary.load "../data/words.txt" in
   let common = Dictionary.load "../data/common.txt" in
@@ -113,7 +123,7 @@ let differ_by_one a b =
           (List.init (String.length a) (fun i -> a.[i] <> b.[i])))
      = 1
 
-(* INVARIANT: [neighbors] gives the same words as checking every word. *)
+(* INVARIANT: [neighbors] matches a full scan. *)
 let test_neighbors_match_full_scan =
   let gen_word =
     QCheck2.Gen.(string_size ~gen:(char_range 'a' 'c') (int_range 1 4))
