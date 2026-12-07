@@ -69,10 +69,36 @@ module Fifo = struct
 end
 
 module Make (Node : NODE) = struct
+  module Map = Map.Make (Node)
+
   type neighbors = Node.t -> Node.t list
 
-  let shortest_path ~neighbors:_ _start _goal =
-    failwith "Bfs.shortest_path: not implemented"
+  let shortest_path ~neighbors start goal =
+    (* [parents] doubles as the visited set: a node is in it once discovered,
+       mapped to the node it was discovered from ([None] for [start]). A node
+       is recorded the moment it is enqueued, which is what makes the first
+       path found to [goal] a shortest one. *)
+    let rec rebuild parents node acc =
+      match Map.find node parents with
+      | None -> node :: acc
+      | Some parent -> rebuild parents parent (node :: acc)
+    in
+    let rec scan u vs queue parents =
+      match vs with
+      | [] -> advance queue parents
+      | v :: vs ->
+          if Map.mem v parents then scan u vs queue parents
+          else
+            let parents = Map.add v (Some u) parents in
+            if Node.compare v goal = 0 then Some (rebuild parents v [])
+            else scan u vs (Fifo.push v queue) parents
+    and advance queue parents =
+      match Fifo.pop queue with
+      | None -> None
+      | Some (u, queue) -> scan u (neighbors u) queue parents
+    in
+    if Node.compare start goal = 0 then Some [ start ]
+    else advance (Fifo.singleton start) (Map.singleton start None)
 
   let distances ~neighbors:_ _start = failwith "Bfs.distances: not implemented"
 

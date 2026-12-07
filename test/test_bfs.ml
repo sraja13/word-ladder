@@ -9,6 +9,18 @@
 
 open OUnit2
 
+module Bfs_string = Search.Bfs.Make (struct
+  type t = string
+
+  let compare = String.compare
+end)
+
+module Bfs_int = Search.Bfs.Make (struct
+  type t = int
+
+  let compare = Int.compare
+end)
+
 (* ------------------------------------------------------------------ *)
 (* Building graphs                                                    *)
 (* ------------------------------------------------------------------ *)
@@ -131,5 +143,91 @@ let semiring_tests =
           (times 0.1 0.4) );
     ]
 
-let suite = "Search.Bfs" >::: semiring_tests
+(* ------------------------------------------------------------------ *)
+(* shortest_path                                                     *)
+(* ------------------------------------------------------------------ *)
+
+(** [assert_steps ~neighbors ~show path] fails unless each node of [path] is a
+    neighbor of the one before it. Checking the path is walkable keeps the
+    tests below honest: an expected path written out by hand could agree with
+    a buggy search on a graph we also got wrong. *)
+let assert_steps ~neighbors ~show path =
+  let rec walk = function
+    | [] | [ _ ] -> ()
+    | a :: (b :: _ as rest) ->
+        assert_bool
+          (show a ^ " is not a neighbor of " ^ show b)
+          (List.mem b (neighbors a));
+        walk rest
+  in
+  walk path
+
+(* Two components that share no edge. *)
+let split_graph = undirected [ ("a", "b"); ("b", "c"); ("x", "y") ]
+
+(* A diamond where the first neighbor in order starts the long way round, so a
+   search that followed one branch to the end would return a four-step path
+   instead of the two-step one. *)
+let long_way_first =
+  undirected [ (0, 1); (1, 2); (2, 3); (3, 4); (0, 5); (5, 4) ]
+
+let shortest_path_tests =
+  [
+    ( "shortest_path: cold to warm in four steps" >:: fun _ ->
+      let path = Bfs_string.shortest_path ~neighbors:cold_warm "cold" "warm" in
+      (* Of the three shortest ladders, neighbors being in alphabetical order
+         picks this one: `card` is reached before `word`. *)
+      assert_equal ~printer:show_path
+        (Some [ "cold"; "cord"; "card"; "ward"; "warm" ])
+        path;
+      match path with
+      | None -> assert_failure "expected a path"
+      | Some path ->
+          assert_steps ~neighbors:cold_warm ~show:quote path;
+          assert_equal ~msg:"four steps is five words" ~printer:string_of_int 5
+            (List.length path) );
+    ( "shortest_path: both ends are included" >:: fun _ ->
+      match Bfs_string.shortest_path ~neighbors:cold_warm "cold" "word" with
+      | Some ([ "cold"; _; "word" ] as path) ->
+          assert_steps ~neighbors:cold_warm ~show:quote path
+      | other ->
+          assert_failure ("expected a two-step path, got " ^ show_path other) );
+    ( "shortest_path: start equal to goal is a path of one node" >:: fun _ ->
+      assert_equal ~printer:show_path (Some [ "cold" ])
+        (Bfs_string.shortest_path ~neighbors:cold_warm "cold" "cold") );
+    ( "shortest_path: start equal to goal needs no edges" >:: fun _ ->
+      (* A node on its own, not even in the graph, is still reachable from
+         itself. *)
+      assert_equal ~printer:show_path (Some [ "zzz" ])
+        (Bfs_string.shortest_path ~neighbors:cold_warm "zzz" "zzz") );
+    ( "shortest_path: None when the goal is in another component" >:: fun _ ->
+      assert_equal ~printer:show_path None
+        (Bfs_string.shortest_path ~neighbors:split_graph "a" "y") );
+    ( "shortest_path: None when the goal is not in the graph" >:: fun _ ->
+      assert_equal ~printer:show_path None
+        (Bfs_string.shortest_path ~neighbors:cold_warm "cold" "zzz") );
+    ( "shortest_path: None from a node with no neighbors" >:: fun _ ->
+      assert_equal ~printer:show_path None
+        (Bfs_string.shortest_path ~neighbors:(fun _ -> []) "a" "b") );
+    ( "shortest_path: breadth first, not depth first" >:: fun _ ->
+      assert_equal
+        ~printer:(show_list string_of_int)
+        [ 0; 5; 4 ]
+        (Option.get (Bfs_int.shortest_path ~neighbors:long_way_first 0 4)) );
+    ( "shortest_path: edges are directed" >:: fun _ ->
+      let one_way = adjacency [ ("a", "b"); ("b", "c") ] in
+      assert_equal ~printer:show_path
+        (Some [ "a"; "b"; "c" ])
+        (Bfs_string.shortest_path ~neighbors:one_way "a" "c");
+      assert_equal ~msg:"and not backwards" ~printer:show_path None
+        (Bfs_string.shortest_path ~neighbors:one_way "c" "a") );
+    ( "shortest_path: a cycle does not trap the search" >:: fun _ ->
+      let ring = adjacency [ (0, 1); (1, 2); (2, 3); (3, 0) ] in
+      assert_equal
+        ~printer:(show_list string_of_int)
+        [ 0; 1; 2 ]
+        (Option.get (Bfs_int.shortest_path ~neighbors:ring 0 2)) );
+  ]
+
+let suite = "Search.Bfs" >::: semiring_tests @ shortest_path_tests
 let () = run_test_tt_main suite
