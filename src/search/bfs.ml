@@ -120,7 +120,45 @@ module Make (Node : NODE) = struct
   module Paths (S : SEMIRING) = struct
     type summary = { distance : int; value : S.t }
 
-    let summarize ~neighbors:_ ~weight:_ _start =
-      failwith "Bfs.Paths.summarize: not implemented"
+    let summarize ~neighbors ~weight start =
+      (* Nodes come off the queue in non-decreasing distance, so every node at
+         distance [d] is processed before any node at distance [d + 1] is
+         popped. A node's value is therefore complete when it is popped: all
+         of its predecessors on shortest paths have already contributed. *)
+      let rec advance queue state acc =
+        match Fifo.pop queue with
+        | None -> List.rev acc
+        | Some (u, queue) ->
+            let ({ distance = d; value } as summary) = Map.find u state in
+            (* What [u] passes on: its own value extended by its weight. The
+               start node contributes [S.one] unweighted, so that a node's
+               value multiplies the weights of a path's interior nodes only. *)
+            let extended =
+              if Node.compare u start = 0 then value
+              else S.times value (weight u)
+            in
+            let queue, state =
+              List.fold_left
+                (fun (queue, state) v ->
+                  match Map.find_opt v state with
+                  | None ->
+                      ( Fifo.push v queue,
+                        Map.add v { distance = d + 1; value = extended } state
+                      )
+                  | Some v_summary when v_summary.distance = d + 1 ->
+                      (* Another shortest path to a node already discovered at
+                         this distance. *)
+                      let value = S.plus v_summary.value extended in
+                      (queue, Map.add v { v_summary with value } state)
+                  (* [v] is at distance [d] or less, so no shortest path to it
+                     runs through [u]. *)
+                  | Some _ -> (queue, state))
+                (queue, state) (neighbors u)
+            in
+            advance queue state ((u, summary) :: acc)
+      in
+      advance (Fifo.singleton start)
+        (Map.singleton start { distance = 0; value = S.one })
+        []
   end
 end

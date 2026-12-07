@@ -334,6 +334,106 @@ let distances_tests =
       check 0 );
   ]
 
+(* ------------------------------------------------------------------ *)
+(* Paths                                                             *)
+(* ------------------------------------------------------------------ *)
+
+module Ways = Bfs_string.Paths (Search.Bfs.Count)
+
+let show_summary show_value (s : Ways.summary) =
+  Printf.sprintf "{distance = %d; value = %s}" s.distance (show_value s.value)
+
+(** The number of shortest ladders to each word: every weight is 1, so
+    multiplying weights along a path contributes nothing and a word's value is
+    just how many shortest paths reach it. *)
+let ways_of = Ways.summarize ~weight:(fun _ -> Search.Bfs.Count.one)
+
+let paths_count_tests =
+  [
+    ( "Paths(Count): the counts worked out in the design doc" >:: fun _ ->
+      (* Section 3 of the design doc walks this graph by hand: `word` is
+         reached from both `cord` and `wold`, so it has 2 shortest paths,
+         `ward` adds `card`'s 1 to `word`'s 2, and `warm` inherits 3. These
+         numbers come from the doc, not from running this code. *)
+      let expected =
+        [
+          ("cold", 0, 1);
+          ("cord", 1, 1);
+          ("wold", 1, 1);
+          ("card", 2, 1);
+          ("word", 2, 2);
+          ("ward", 3, 3);
+          ("warm", 4, 3);
+        ]
+      in
+      let actual =
+        ways_of ~neighbors:cold_warm "cold"
+        |> List.map (fun (w, (s : Ways.summary)) -> (w, s.distance, s.value))
+      in
+      assert_equal
+        ~printer:
+          (show_list (fun (w, d, v) ->
+               Printf.sprintf "%s -> %d step(s), %d way(s)" (quote w) d v))
+        expected actual );
+    ( "Paths(Count): distances match distances" >:: fun _ ->
+      assert_equal ~printer:show_distances
+        (Bfs_string.distances ~neighbors:cold_warm "cold")
+        (ways_of ~neighbors:cold_warm "cold"
+        |> List.map (fun (w, (s : Ways.summary)) -> (w, s.distance))) );
+    ( "Paths(Count): the start has value one" >:: fun _ ->
+      match ways_of ~neighbors:cold_warm "cold" with
+      | ("cold", { distance = 0; value }) :: _ ->
+          assert_equal ~printer:string_of_int Search.Bfs.Count.one value
+      | summaries ->
+          assert_failure
+            ("expected cold first, got "
+            ^ show_pairs quote (show_summary string_of_int) summaries) );
+    ( "Paths(Count): a node with no neighbors is alone with value one"
+    >:: fun _ ->
+      assert_equal
+        ~printer:(show_pairs quote (show_summary string_of_int))
+        [ ("a", { Ways.distance = 0; value = 1 }) ]
+        (ways_of ~neighbors:(fun _ -> []) "a") );
+    ( "Paths(Count): unreachable nodes are left out" >:: fun _ ->
+      assert_equal
+        ~printer:(show_pairs quote (show_summary string_of_int))
+        [
+          ("a", { Ways.distance = 0; value = 1 });
+          ("b", { Ways.distance = 1; value = 1 });
+          ("c", { Ways.distance = 2; value = 1 });
+        ]
+        (ways_of ~neighbors:split_graph "a") );
+    ( "Paths(Count): weights count interior nodes only" >:: fun _ ->
+      (* With every weight 0, a path's value is 0 as soon as it has an
+         interior node to multiply by. The start keeps value one because its
+         own weight is never used, and its neighbors keep one because a path
+         of one step has no interior node. *)
+      let summaries =
+        Ways.summarize ~neighbors:cold_warm ~weight:(fun _ -> 0) "cold"
+      in
+      let value_of word =
+        (List.assoc word summaries : Ways.summary).value
+      in
+      assert_equal ~msg:"the start" ~printer:string_of_int 1 (value_of "cold");
+      assert_equal ~msg:"one step out" ~printer:string_of_int 1
+        (value_of "cord");
+      assert_equal ~msg:"two steps out" ~printer:string_of_int 0
+        (value_of "card") );
+    ( "Paths(Count): weight is called at most once per node" >:: fun _ ->
+      let calls = ref [] in
+      let weight word =
+        calls := word :: !calls;
+        1
+      in
+      ignore (Ways.summarize ~neighbors:cold_warm ~weight "cold");
+      let sorted = List.sort compare !calls in
+      assert_equal
+        ~msg:("weight called more than once: " ^ show_list quote !calls)
+        ~printer:(show_list quote) (List.sort_uniq compare !calls) sorted );
+  ]
+
 let suite =
-  "Search.Bfs" >::: semiring_tests @ shortest_path_tests @ distances_tests
+  "Search.Bfs"
+  >::: semiring_tests @ shortest_path_tests @ distances_tests
+        @ paths_count_tests
 let () = run_test_tt_main suite
