@@ -1,0 +1,3 @@
+(executable
+ (name maze)
+ (libraries search))
