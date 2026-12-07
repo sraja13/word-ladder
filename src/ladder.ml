@@ -35,5 +35,17 @@ let check_step _ ~lock:_ ~ladder:_ _ =
 
 let is_valid _ ~lock:_ _ = failwith "Ladder.is_valid: not implemented"
 
-let string_of_step_error _ =
-  failwith "Ladder.string_of_step_error: not implemented"
+(* Messages are shown to the player as they are. They deliberately name no
+   position: the design keeps the 0 based positions OCaml uses and the 1 based
+   ones people read in exactly two converting places, Api and bin/solve.ml,
+   and a number here would be a third. The locked letter is named instead,
+   which is what the player needs to fix the guess. *)
+let string_of_step_error = function
+  | Not_a_word word -> Printf.sprintf "%S is not a word" word
+  | Wrong_length (word, length) ->
+      Printf.sprintf "%S does not have %d letters" word length
+  | Not_one_letter_apart (word, previous) ->
+      Printf.sprintf "%S is not one letter from %S" word previous
+  | Changes_locked_letter (word, { letter; _ }) ->
+      Printf.sprintf "%S does not keep the locked letter %c" word letter
+  | Already_used word -> Printf.sprintf "%S is already in your ladder" word

@@ -106,5 +106,55 @@ let respects_lock_tests =
         (Ladder.respects_lock ~lock:(lock (-1) 'c') "cold") );
   ]
 
-let suite = "Ladder" >::: one_letter_apart_tests @ respects_lock_tests
+(* ------------------------------------------------------------------ *)
+(* string_of_step_error                                               *)
+(* ------------------------------------------------------------------ *)
+
+let assert_message expected error =
+  assert_equal ~printer:(fun s -> s) expected
+    (Ladder.string_of_step_error error)
+
+let string_of_step_error_tests =
+  [
+    ( "string_of_step_error: not a word" >:: fun _ ->
+      (* This wording is the one shown in sections 2.2 and 2.5 of the design
+         doc, so it is quoted here rather than invented. *)
+      assert_message {|"cald" is not a word|} (Ladder.Not_a_word "cald");
+      assert_message {|"wrom" is not a word|} (Ladder.Not_a_word "wrom") );
+    ( "string_of_step_error: wrong length" >:: fun _ ->
+      assert_message {|"colds" does not have 4 letters|}
+        (Ladder.Wrong_length ("colds", 4)) );
+    ( "string_of_step_error: not one letter apart" >:: fun _ ->
+      assert_message {|"card" is not one letter from "cold"|}
+        (Ladder.Not_one_letter_apart ("card", "cold")) );
+    ( "string_of_step_error: changes the locked letter" >:: fun _ ->
+      (* No position in the message: the 0 based positions OCaml uses are
+         converted to the 1 based ones people read in Api and bin/solve.ml,
+         and nowhere else. *)
+      assert_message {|"wold" does not keep the locked letter c|}
+        (Ladder.Changes_locked_letter ("wold", { position = 0; letter = 'c' }))
+    );
+    ( "string_of_step_error: already used" >:: fun _ ->
+      assert_message {|"cord" is already in your ladder|}
+        (Ladder.Already_used "cord") );
+    ( "string_of_step_error: every error has a message" >:: fun _ ->
+      (* A reminder to add a case here when a constructor is added to
+         step_error. *)
+      List.iter
+        (fun error ->
+          assert_bool "empty message"
+            (String.length (Ladder.string_of_step_error error) > 0))
+        [
+          Ladder.Not_a_word "x";
+          Ladder.Wrong_length ("x", 1);
+          Ladder.Not_one_letter_apart ("x", "y");
+          Ladder.Changes_locked_letter ("x", { position = 0; letter = 'a' });
+          Ladder.Already_used "x";
+        ] );
+  ]
+
+let suite =
+  "Ladder"
+  >::: one_letter_apart_tests @ respects_lock_tests
+        @ string_of_step_error_tests
 let () = run_test_tt_main suite
