@@ -1,9 +1,14 @@
-; Two executables in one directory, so each needs its own (modules).
+; Several executables in one directory, so each needs its own (modules).
 
 (test
  (name test_bfs)
  (modules test_bfs)
  (libraries search ounit2))
+
+(test
+ (name test_ladder)
+ (modules test_ladder)
+ (libraries word_ladder ounit2))
 
 (tests
  (names test_dictionary)
