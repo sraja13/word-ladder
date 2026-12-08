@@ -22,6 +22,34 @@ dune test                    # run every test suite
 dune exec example/maze/maze.exe   # the search library on a non-word graph
 ```
 
+### Coverage
+
+Both libraries are instrumented with `bisect_ppx_ng`. The measurement files
+have to be written outside dune's sandbox, or they are discarded with it, so
+`BISECT_FILE` must be set to an absolute path:
+
+```sh
+COV=$(mktemp -d)
+dune build --instrument-with bisect_ppx_ng @all
+(cd _build/default/test &&
+   for t in test_bfs test_ladder test_puzzle test_dictionary; do
+     BISECT_FILE=$COV/$t ./$t.exe > /dev/null
+   done)
+bisect-ppx-report summary --coverage-path $COV --per-file
+bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
+```
+
+```
+100.00 %    75/75     src/search/bfs.ml
+ 96.61 %    57/59     src/dictionary.ml
+ 84.85 %    28/33     src/puzzle.ml
+ 56.36 %    31/55     src/ladder.ml
+ 86.04 %   191/222    Project coverage
+```
+
+The uncovered lines are the stubs listed under "Not working yet": the
+`failwith` bodies in `Ladder` and `Puzzle`. `Search.Bfs` is fully covered.
+
 The Dream web demos need two system libraries first:
 
 ```sh
@@ -37,23 +65,20 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Search.Bfs`](src/search/bfs.mli) | **Complete.** `shortest_path`, `distances`, all four semirings, `Paths.summarize` | 56 |
 | [`Ladder`](src/ladder.mli) | `one_letter_apart`, `respects_lock`, `string_of_step_error` | 20 |
 | [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
-| [`Dictionary`](src/dictionary.mli) | Interface and tests written; no implementation yet | behind `(build_if false)` |
+| [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
 
-**87 tests, all passing.** Every commit in the history builds and passes its
+**98 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 ## Not working yet
 
-- `Dictionary` has no implementation, so everything that takes a
-  `Dictionary.t` is blocked on it: `Ladder.check_step`, `Ladder.is_valid`, all
-  of `Solver`, and `Puzzle.hardness` / `generate` / `custom`. Those are
-  present as stubs that raise, so the library compiles.
+- `Ladder.check_step`, `Ladder.is_valid`, all of `Solver`, and
+  `Puzzle.hardness` / `generate` / `custom` are stubs that raise. They are no
+  longer blocked — `Dictionary` landed — they are simply not written yet.
 - `Game`, `Api`, the server and the front end are interfaces only.
 - Difficulty tuning, forgiveness, and locked-letter generation.
 - No `.opam` file or package stanza yet, so `opam install . --deps-only` does
   not work.
-- Coverage is not set up. `bisect_ppx_ng` is installed but not switched on in
-  the dune files, so there is no percentage to report yet.
 
 ## The general library: `src/search/`
 
