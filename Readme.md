@@ -16,7 +16,7 @@ Built for OCaml 5.5.0 with dune 3.24.
 ## Building and running
 
 ```sh
-opam install . --deps-only   # once the .opam file exists; see "Not working yet"
+opam install . --deps-only --with-test   # install dependencies
 dune build                   # build the library
 dune test                    # run every test suite
 dune exec example/maze/maze.exe   # the search library on a non-word graph
@@ -32,7 +32,7 @@ have to be written outside dune's sandbox, or they are discarded with it, so
 COV=$(mktemp -d)
 dune build --instrument-with bisect_ppx_ng @all
 (cd _build/default/test &&
-   for t in test_bfs test_ladder test_puzzle test_dictionary; do
+   for t in test_bfs test_ladder test_puzzle test_dictionary test_game; do
      BISECT_FILE=$COV/$t ./$t.exe > /dev/null
    done)
 bisect-ppx-report summary --coverage-path $COV --per-file
@@ -43,12 +43,14 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
 100.00 %    75/75     src/search/bfs.ml
  96.61 %    57/59     src/dictionary.ml
  84.85 %    28/33     src/puzzle.ml
+ 77.55 %    38/49     src/game.ml
  56.36 %    31/55     src/ladder.ml
- 86.04 %   191/222    Project coverage
+ 84.50 %   229/271    Project coverage
 ```
 
 The uncovered lines are the stubs listed under "Not working yet": the
-`failwith` bodies in `Ladder` and `Puzzle`. `Search.Bfs` is fully covered.
+`failwith` bodies in `Ladder`, `Puzzle` and `Game`, and `Game.guess` while
+`Ladder.check_step` is a stub. `Search.Bfs` is fully covered.
 
 The Dream web demos need two system libraries first:
 
@@ -66,8 +68,9 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Ladder`](src/ladder.mli) | `one_letter_apart`, `respects_lock`, `string_of_step_error` | 20 |
 | [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
 | [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
+| [`Game`](src/game.mli) | `start`, `guess`, `undo`, `score`, JSON conversion | 13 |
 
-**98 tests, all passing.** Every commit in the history builds and passes its
+**111 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 ## Not working yet
@@ -75,10 +78,9 @@ own tests on its own.
 - `Ladder.check_step`, `Ladder.is_valid`, all of `Solver`, and
   `Puzzle.hardness` / `generate` / `custom` are stubs that raise. They are no
   longer blocked — `Dictionary` landed — they are simply not written yet.
-- `Game`, `Api`, the server and the front end are interfaces only.
+- `Game.hint` and `Game.give_up` wait on `Solver`. `Api`, the server and the
+  front end are interfaces only.
 - Difficulty tuning, forgiveness, and locked-letter generation.
-- No `.opam` file or package stanza yet, so `opam install . --deps-only` does
-  not work.
 
 ## The general library: `src/search/`
 

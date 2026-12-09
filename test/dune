@@ -21,3 +21,8 @@
  (libraries word_ladder ounit2 qcheck-core qcheck-ounit)
  (deps
   (glob_files ../data/*.txt)))
+
+(test
+ (name test_game)
+ (modules test_game)
+ (libraries word_ladder ounit2))

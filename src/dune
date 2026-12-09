@@ -5,4 +5,4 @@
   (pps ppx_deriving_yojson))
  (instrumentation
   (backend bisect_ppx_ng))
- (modules_without_implementation solver game api))
+ (modules_without_implementation solver api))
