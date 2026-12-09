@@ -143,5 +143,35 @@ let stats_from dict ~lock start =
            { distance = summary.distance; ladders; weighted_ladders;
              easiest_weight } ))
 
-let forgiveness _ ~lock:_ _ _ =
-  failwith "Solver.forgiveness: not implemented"
+let forgiveness dict ~lock start target =
+  if not (ends_respect_lock ~lock start target) then None
+  else
+    let summaries = summaries_from dict ~lock target in
+    let distance_to_target word =
+      Option.map
+        (fun (summary : Best.summary) -> summary.distance)
+        (Lookup.find_opt word summaries)
+    in
+    (* How forgiving one word is: the share of the moves open to the player
+       there that are not a step backwards or sideways. Every word of a ladder
+       has at least one legal move, the next word along, so there is always
+       something to take the share of, and at least one of those moves gets
+       closer, which is why the result is never 0. *)
+    let share word =
+      let legal = neighbors dict ~lock word in
+      let one_closer = Option.map pred (distance_to_target word) in
+      let closer =
+        List.filter (fun next -> distance_to_target next = one_closer) legal
+      in
+      float_of_int (List.length closer) /. float_of_int (List.length legal)
+    in
+    match ladder_from ~dict ~lock ~summaries start with
+    | None -> None
+    | Some ladder -> (
+        (* The target is dropped: the player never moves on from it. That
+           leaves nothing to average when the start is the target already. *)
+        match List.filter (fun word -> not (String.equal word target)) ladder with
+        | [] -> None
+        | words ->
+            let total = List.fold_left (fun acc word -> acc +. share word) 0. words in
+            Some (total /. float_of_int (List.length words)))
