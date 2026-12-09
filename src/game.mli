@@ -38,12 +38,14 @@ val undo : t -> t
 val hint : Dictionary.t -> t -> (t * string) option
 (** [hint dict game] is the next word on {!Solver.best_ladder} from the
     current word to the target that respects the puzzle's lock, with [hints_used]
-    increased by one. It is [None] if the current word cannot reach the
-    target, in which case the player should undo. *)
+    increased by one. The hinted word is added to the ladder, so a hint can
+    win the game. It is [None] if the game is over, or if the current word
+    cannot reach the target, in which case the player should undo. *)
 
 val give_up : Dictionary.t -> t -> t
 (** [give_up dict game] ends the game, revealing {!Solver.best_ladder} from
-    the start word, which respects the puzzle's lock. *)
+    the start word, which respects the puzzle's lock. A finished game is
+    returned unchanged. *)
 
 val score : t -> int
 (** [score game] is 0 unless [game] is [Won]. Otherwise it starts at 100 and

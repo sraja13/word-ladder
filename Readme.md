@@ -43,14 +43,15 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
 100.00 %    75/75     src/search/bfs.ml
  96.61 %    57/59     src/dictionary.ml
  84.85 %    28/33     src/puzzle.ml
- 77.55 %    38/49     src/game.ml
+ 68.25 %    43/63     src/game.ml
  56.36 %    31/55     src/ladder.ml
- 84.50 %   229/271    Project coverage
+  0.00 %     0/20     src/solver.ml
+ 76.72 %   234/305    Project coverage
 ```
 
 The uncovered lines are the stubs listed under "Not working yet": the
-`failwith` bodies in `Ladder`, `Puzzle` and `Game`, and `Game.guess` while
-`Ladder.check_step` is a stub. `Search.Bfs` is fully covered.
+`failwith` bodies in `Ladder`, `Puzzle` and `Solver`, and the parts of `Game`
+that call them. `Search.Bfs` is fully covered.
 
 The Dream web demos need two system libraries first:
 
@@ -68,18 +69,18 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Ladder`](src/ladder.mli) | `one_letter_apart`, `respects_lock`, `string_of_step_error` | 20 |
 | [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
 | [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
-| [`Game`](src/game.mli) | `start`, `guess`, `undo`, `score`, JSON conversion | 13 |
+| [`Game`](src/game.mli) | **Complete**, but `guess`, `hint` and `give_up` wait on the `Ladder` and `Solver` stubs | 16 |
 
-**111 tests, all passing.** Every commit in the history builds and passes its
+**114 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 ## Not working yet
 
-- `Ladder.check_step`, `Ladder.is_valid`, all of `Solver`, and
+- `Ladder.check_step`, `Ladder.is_valid`, all of `Solver` (stubs in
+  `src/solver.ml` so `Game` builds), and
   `Puzzle.hardness` / `generate` / `custom` are stubs that raise. They are no
   longer blocked — `Dictionary` landed — they are simply not written yet.
-- `Game.hint` and `Game.give_up` wait on `Solver`. `Api`, the server and the
-  front end are interfaces only.
+- `Api`, the server and the front end are interfaces only.
 - Difficulty tuning, forgiveness, and locked-letter generation.
 
 ## The general library: `src/search/`

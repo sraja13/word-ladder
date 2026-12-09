@@ -72,6 +72,23 @@ let guess_tests =
       assert_equal (Ok game) (Game.guess dict game "worm") );
   ]
 
+let finished_tests =
+  let dict = Dictionary.of_words [] in
+  [
+    (* No hints once the game is over. *)
+    ( "hint after winning" >:: fun _ ->
+      assert_equal None (Game.hint dict (make won_ladder Game.Won)) );
+    (* Giving up twice keeps the first solution. *)
+    ( "give up after giving up" >:: fun _ ->
+      let game = make [ "cold" ] (Game.Gave_up won_ladder) in
+      assert_equal game (Game.give_up dict game) );
+    (* Can't give up a won game. *)
+    ( "give up after winning" >:: fun _ ->
+      let game = make won_ladder Game.Won in
+      assert_equal ~printer:show_status Game.Won
+        (Game.status (Game.give_up dict game)) );
+  ]
+
 let score_tests =
   [
     (* Unfinished and abandoned games score 0. *)
@@ -116,4 +133,5 @@ let json_tests =
 let () =
   run_test_tt_main
     ("game"
-    >::: start_tests @ undo_tests @ guess_tests @ score_tests @ json_tests)
+    >::: start_tests @ undo_tests @ guess_tests @ finished_tests @ score_tests
+    @ json_tests)
