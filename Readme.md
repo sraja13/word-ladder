@@ -41,17 +41,26 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
 
 ```
 100.00 %    75/75     src/search/bfs.ml
+ 98.81 %    83/84     src/ladder.ml
  96.61 %    57/59     src/dictionary.ml
  84.85 %    28/33     src/puzzle.ml
  68.25 %    43/63     src/game.ml
- 56.36 %    31/55     src/ladder.ml
   0.00 %     0/20     src/solver.ml
- 76.72 %   234/305    Project coverage
+ 85.63 %   286/334    Project coverage
 ```
 
 The uncovered lines are the stubs listed under "Not working yet": the
-`failwith` bodies in `Ladder`, `Puzzle` and `Solver`, and the parts of `Game`
-that call them. `Search.Bfs` is fully covered.
+`failwith` bodies in `Puzzle` and `Solver`, and the parts of `Game` that call
+them. `Search.Bfs` is fully covered and `Ladder` is complete but for one
+unreachable branch of its derived JSON reader.
+
+Measuring this is worth doing rather than guessing at: `Ladder` sat at 56%
+until the run showed that the gap was not the rules at all but the
+`[@@deriving yojson]` functions on `lock` and `step_error`, which are public
+in the interface and had no tests. Adding the round trips took it to 98.81%.
+The project figure is held down by `Solver`, which is 20 unreached stub lines
+until its search code is written; the modules that are finished are all above
+96%.
 
 The Dream web demos need two system libraries first:
 
@@ -66,19 +75,18 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | Module | State | Tests |
 |---|---|---|
 | [`Search.Bfs`](src/search/bfs.mli) | **Complete.** `shortest_path`, `distances`, all four semirings, `Paths.summarize` | 56 |
-| [`Ladder`](src/ladder.mli) | `one_letter_apart`, `respects_lock`, `string_of_step_error` | 20 |
+| [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
 | [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
 | [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
 | [`Game`](src/game.mli) | **Complete**, but `guess`, `hint` and `give_up` wait on the `Ladder` and `Solver` stubs | 16 |
 
-**114 tests, all passing.** Every commit in the history builds and passes its
+**144 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 ## Not working yet
 
-- `Ladder.check_step`, `Ladder.is_valid`, all of `Solver` (stubs in
-  `src/solver.ml` so `Game` builds), and
-  `Puzzle.hardness` / `generate` / `custom` are stubs that raise. They are no
+- All of `Solver` (stubs in `src/solver.ml` so `Game` builds), and
+  `Puzzle.hardness` / `generate` / `custom`, are stubs that raise. They are no
   longer blocked — `Dictionary` landed — they are simply not written yet.
 - `Api`, the server and the front end are interfaces only.
 - Difficulty tuning, forgiveness, and locked-letter generation.
