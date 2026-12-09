@@ -49,7 +49,33 @@ type stats = {
 }
 [@@deriving yojson]
 
-let stats_from _ ~lock:_ _ = failwith "Solver.stats_from: not implemented"
+(* The three measures as one semiring, so the three numbers come out of a
+   single search instead of three. Nothing is shared between the components:
+   `Product` applies every operation to each side, which is exactly what makes
+   the triple a semiring too, and the search cannot tell it is carrying three
+   values rather than one. *)
+module Measures =
+  Search.Bfs.Product
+    (Search.Bfs.Count)
+    (Search.Bfs.Product (Search.Bfs.Sum_product) (Search.Bfs.Max_product))
+
+module Rated = Words.Paths (Measures)
+
+let stats_from dict ~lock start =
+  (* Each component gets the weight its measure calls for: `Count` counts
+     ladders, so every word weighs `one` and multiplying along a path changes
+     nothing; the other two multiply familiarity, one totalling the products
+     over all shortest ladders and the other keeping the largest. *)
+  let weight word =
+    let familiarity = Dictionary.familiarity dict word in
+    (Search.Bfs.Count.one, (familiarity, familiarity))
+  in
+  Rated.summarize ~neighbors:(neighbors dict ~lock) ~weight start
+  |> List.map (fun (word, (summary : Rated.summary)) ->
+         let ladders, (weighted_ladders, easiest_weight) = summary.value in
+         ( word,
+           { distance = summary.distance; ladders; weighted_ladders;
+             easiest_weight } ))
 
 let forgiveness _ ~lock:_ _ _ =
   failwith "Solver.forgiveness: not implemented"
