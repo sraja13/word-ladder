@@ -8,6 +8,7 @@
 open OUnit2
 open Word_ladder
 
+(* Named for what they expect, so a failure reads as the claim it broke. *)
 let assert_true msg b = assert_bool msg b
 let assert_false msg b = assert_bool msg (not b)
 
@@ -170,10 +171,13 @@ let dict =
       "bond"; "fond"; "ford"; "lord"; "loud"; "band"; "land"; "laud";
     ]
 
+(* A [check_step] result as text. An error is shown as the message the
+   player would see, so a failure names the rule that fired. *)
 let string_of_result = function
   | Ok () -> "Ok ()"
   | Error e -> "Error: " ^ Ladder.string_of_step_error e
 
+(* Fails unless [check_step] on [guess] gives exactly [expected]. *)
 let assert_step expected ~lock ~ladder guess =
   assert_equal ~printer:string_of_result expected
     (Ladder.check_step dict ~lock ~ladder guess)

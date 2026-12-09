@@ -1,6 +1,7 @@
 open OUnit2
 open Word_ladder
 
+(* Printers, so a failed comparison shows the words or the number it got. *)
 let print_words = String.concat " "
 let assert_words = assert_equal ~printer:print_words
 let assert_float = assert_equal ~printer:string_of_float
@@ -17,6 +18,8 @@ let with_file ctxt text f =
   close_out channel;
   f path
 
+(* Fails unless [f ()] raises [Sys_error], which is what the loading
+   functions promise on a file that cannot be read. *)
 let assert_sys_error f =
   match f () with
   | _ -> assert_failure "expected Sys_error"

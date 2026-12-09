@@ -19,6 +19,8 @@ let word_length = function Easy -> 3 | Medium -> 4 | Hard -> 5
    structure measures in `hardness`, not on the step count alone. *)
 let step_range = function Easy -> (3, 4) | Medium -> (4, 6) | Hard -> (6, 9)
 
+(* Stubs for now. The interface says what each one will do; they fail rather
+   than return a wrong answer, so a caller that reaches one is obvious. *)
 let hardness _ _ ~forgiveness:_ = failwith "Puzzle.hardness: not implemented"
 
 let generate ~full:_ ~common:_ _ _ _ =

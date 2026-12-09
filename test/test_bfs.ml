@@ -87,6 +87,9 @@ let show_distances = show_pairs quote string_of_int
 module Semiring_laws (S : Search.Bfs.SEMIRING) = struct
   let tests ~name ~equal ~show samples =
     let eq what a b = assert_equal ~msg:what ~cmp:equal ~printer:show a b in
+    (* [each], [pairs] and [triples] run a check over every one, two and
+       three element combination of [samples], so each law is tried on all
+       of them instead of on one case chosen by hand. *)
     let each f = List.iter f samples in
     let pairs f = each (fun a -> each (fun b -> f a b)) in
     let triples f = each (fun a -> pairs (fun b c -> f a b c)) in
@@ -187,10 +190,15 @@ let semiring_tests =
     turning into a different test each time it runs. *)
 let random_graph ~nodes ~edges ~seed =
   let state = ref seed in
+  (* One step of the generator, reduced to [0, bound). The mask keeps the
+     state to 30 bits, so it stays inside an OCaml int everywhere. *)
   let next bound =
     state := ((!state * 1103515245) + 12345) land 0x3FFFFFFF;
     !state mod bound
   in
+  (* [n] random pairs, each one an edge. Repeats and self loops are left in:
+     [adjacency] drops duplicate neighbors, and a self loop is a shape the
+     search should handle anyway. *)
   let rec build n acc =
     if n = 0 then acc
     else

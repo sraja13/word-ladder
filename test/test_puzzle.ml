@@ -7,11 +7,13 @@ open Word_ladder
 
 let difficulties = [ Puzzle.Easy; Puzzle.Medium; Puzzle.Hard ]
 
+(* A difficulty's name, for test names and failure messages. *)
 let name = function
   | Puzzle.Easy -> "Easy"
   | Puzzle.Medium -> "Medium"
   | Puzzle.Hard -> "Hard"
 
+(* A step range as text, for failed comparisons. *)
 let show_range (low, high) = Printf.sprintf "(%d, %d)" low high
 
 (* ------------------------------------------------------------------ *)

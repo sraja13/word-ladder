@@ -10,6 +10,8 @@ let puzzle : Puzzle.t =
     lock = None;
   }
 
+(* Printers for failed comparisons. A status is shown as its JSON, which
+   spells out the solution carried by [Gave_up]. *)
 let show_status (status : Game.status) : string =
   Yojson.Safe.to_string (Game.status_to_yojson status)
 
