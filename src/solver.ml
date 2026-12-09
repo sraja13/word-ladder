@@ -37,9 +37,75 @@ let distance dict ~lock start target =
 let distances_from dict ~lock start =
   Words.distances ~neighbors:(neighbors dict ~lock) start
 
-(* Still stubs. The interface says what each one will do; they fail rather
-   than return a wrong answer. *)
-let best_ladder _ ~lock:_ _ _ = failwith "Solver.best_ladder: not implemented"
+module Best = Words.Paths (Search.Bfs.Max_product)
+module Lookup = Map.Make (String)
+
+(* One `Paths (Max_product)` search from [target], as a lookup. Searching from
+   the target rather than the start is what makes the walk below possible: a
+   word's value is then the weight of the best ladder from that word onwards,
+   which is exactly what a walk heading towards the target has to compare.
+   `best_ladder` and `forgiveness` each need one of these and no more, so the
+   two share it. *)
+let summaries_from dict ~lock target =
+  Best.summarize ~neighbors:(neighbors dict ~lock)
+    ~weight:(Dictionary.familiarity dict)
+    target
+  |> List.to_seq |> Lookup.of_seq
+
+(* Walks from [start] down to the target of the search that produced
+   [summaries], taking at each word the neighbor one step closer whose ladder
+   onwards is the best. Greedy is right here, not merely good enough: the
+   value the search left on a word already accounts for everything past it, so
+   the best choice at each word cannot be improved on later. *)
+let ladder_from ~dict ~lock ~summaries start =
+  let score word (summary : Best.summary) =
+    (* The weight of the best ladder from [word] onwards, [word] included. The
+       target is the one word whose own weight should not count, being an end
+       rather than an interior word, but it is also the only word at distance
+       0 and so the only candidate whenever it is in the running, which leaves
+       the choice below unaffected. *)
+    Search.Bfs.Max_product.times summary.value (Dictionary.familiarity dict word)
+  in
+  let rec walk word (summary : Best.summary) acc =
+    if summary.distance = 0 then Some (List.rev (word :: acc))
+    else
+      (* Every neighbor one step closer to the target; there is at least one,
+         since the word is at a positive distance from a target it reaches. *)
+      let closer =
+        List.filter_map
+          (fun next ->
+            match Lookup.find_opt next summaries with
+            | Some (next_summary : Best.summary)
+              when next_summary.distance = summary.distance - 1 ->
+                Some (next, next_summary)
+            | _ -> None)
+          (neighbors dict ~lock word)
+      in
+      (* Ties go to the first, and `Dictionary.neighbors` is alphabetical, so
+         the ladder for a given start and target is always the same one. *)
+      let best =
+        List.fold_left
+          (fun best (next, next_summary) ->
+            match best with
+            | Some (chosen, chosen_summary)
+              when score chosen chosen_summary >= score next next_summary ->
+                best
+            | _ -> Some (next, next_summary))
+          None closer
+      in
+      match best with
+      | None -> None
+      | Some (next, next_summary) -> walk next next_summary (word :: acc)
+  in
+  match Lookup.find_opt start summaries with
+  | None -> None
+  | Some summary -> walk start summary []
+
+let best_ladder dict ~lock start target =
+  if not (ends_respect_lock ~lock start target) then None
+  else
+    let summaries = summaries_from dict ~lock target in
+    ladder_from ~dict ~lock ~summaries start
 
 type stats = {
   distance : int;
