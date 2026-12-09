@@ -26,3 +26,8 @@
  (name test_game)
  (modules test_game)
  (libraries word_ladder ounit2))
+
+(test
+ (name test_solver)
+ (modules test_solver)
+ (libraries word_ladder ounit2))
