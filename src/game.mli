@@ -20,6 +20,9 @@ val puzzle : t -> Puzzle.t
 val ladder : t -> string list
 (** [ladder game] is every word played so far, starting with the start word. *)
 
+val current_word : t -> string
+(** [current_word game] is the last word of [ladder game]. *)
+
 val status : t -> status
 (** [status game] is whether the game is ongoing, won, or abandoned. *)
 

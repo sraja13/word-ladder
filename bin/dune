@@ -1,0 +1,6 @@
+(executable
+ (name server)
+ (public_name word_ladder_server)
+ (libraries word_ladder dream lwt yojson)
+ (preprocess
+  (pps lwt_ppx)))

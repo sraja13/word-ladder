@@ -20,6 +20,7 @@ opam install . --deps-only --with-test   # install dependencies
 dune build                   # build the library
 dune test                    # run every test suite
 dune exec example/maze/maze.exe   # the search library on a non-word graph
+dune exec bin/server.exe     # the game server, at http://localhost:8080
 ```
 
 ### Coverage
@@ -32,7 +33,8 @@ have to be written outside dune's sandbox, or they are discarded with it, so
 COV=$(mktemp -d)
 dune build --instrument-with bisect_ppx_ng @all
 (cd _build/default/test &&
-   for t in test_bfs test_ladder test_puzzle test_dictionary test_game; do
+   for t in test_bfs test_ladder test_puzzle test_dictionary test_game \
+            test_api; do
      BISECT_FILE=$COV/$t ./$t.exe > /dev/null
    done)
 bisect-ppx-report summary --coverage-path $COV --per-file
@@ -44,9 +46,10 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
  98.81 %    83/84     src/ladder.ml
  96.61 %    57/59     src/dictionary.ml
  84.85 %    28/33     src/puzzle.ml
+ 80.43 %   111/138    src/api.ml
  68.25 %    43/63     src/game.ml
   0.00 %     0/20     src/solver.ml
- 85.63 %   286/334    Project coverage
+ 84.11 %   397/472    Project coverage
 ```
 
 The uncovered lines are the stubs listed under "Not working yet": the
@@ -78,9 +81,10 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
 | [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
 | [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
-| [`Game`](src/game.mli) | **Complete**, but `guess`, `hint` and `give_up` wait on the `Ladder` and `Solver` stubs | 16 |
+| [`Game`](src/game.mli) | **Complete**, but `hint` and `give_up` wait on the `Solver` stubs | 16 |
+| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages. Routes that generate or solve puzzles wait on the stubs | 16 |
 
-**144 tests, all passing.** Every commit in the history builds and passes its
+**160 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 ## Not working yet
@@ -88,7 +92,7 @@ own tests on its own.
 - All of `Solver` (stubs in `src/solver.ml` so `Game` builds), and
   `Puzzle.hardness` / `generate` / `custom`, are stubs that raise. They are no
   longer blocked — `Dictionary` landed — they are simply not written yet.
-- `Api`, the server and the front end are interfaces only.
+- The front end: `static/index.html` is a placeholder.
 - Difficulty tuning, forgiveness, and locked-letter generation.
 
 ## The general library: `src/search/`

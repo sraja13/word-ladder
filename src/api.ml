@@ -1,0 +1,179 @@
+type env = { full : Dictionary.t; common : Dictionary.t }
+type route = New_game | Guess | Hint | Undo | Give_up | Solve
+type json = Yojson.Safe.t
+
+let ( let* ) = Result.bind
+
+let route_of_path (path : string) : route option =
+  match path with
+  | "/api/new" -> Some New_game
+  | "/api/guess" -> Some Guess
+  | "/api/hint" -> Some Hint
+  | "/api/undo" -> Some Undo
+  | "/api/give-up" -> Some Give_up
+  | "/api/solve" -> Some Solve
+  | _ -> None
+
+(* Reading requests. Each returns an error message the page can show. *)
+
+let field (name : string) (request : json) : json option =
+  match request with `Assoc fields -> List.assoc_opt name fields | _ -> None
+
+let string_field (name : string) (request : json) : (string, string) result =
+  match field name request with
+  | Some (`String s) -> Ok s
+  | Some _ -> Error (Printf.sprintf "%S must be a string" name)
+  | None -> Error (Printf.sprintf "missing %S" name)
+
+(* Words are trimmed and lowercased, so " Cord" works. *)
+let word_field (name : string) (request : json) : (string, string) result =
+  string_field name request
+  |> Result.map (fun word -> String.lowercase_ascii (String.trim word))
+
+(* The player counts from 1, the code from 0. *)
+let lock_position (request : json) : (int option, string) result =
+  match field "lock_position" request with
+  | None | Some `Null -> Ok None
+  | Some (`Int position) when position >= 1 -> Ok (Some (position - 1))
+  | Some _ -> Error "\"lock_position\" must be a whole number from 1"
+
+let game_field (request : json) : (Game.t, string) result =
+  match field "game" request with
+  | None -> Error "missing \"game\""
+  | Some game ->
+      Game.of_yojson game |> Result.map_error (fun _ -> "invalid \"game\"")
+
+let difficulty_of_string (name : string) : (Puzzle.difficulty, string) result =
+  match name with
+  | "Easy" -> Ok Puzzle.Easy
+  | "Medium" -> Ok Puzzle.Medium
+  | "Hard" -> Ok Puzzle.Hard
+  | _ -> Error (Printf.sprintf "unknown difficulty %S" name)
+
+let mode_of_string (name : string) : (Puzzle.mode, string) result =
+  match name with
+  | "Classic" -> Ok Puzzle.Classic
+  | "Locked_letter" -> Ok Puzzle.Locked_letter
+  | _ -> Error (Printf.sprintf "unknown mode %S" name)
+
+(* Writing responses. *)
+
+let difficulty_name (difficulty : Puzzle.difficulty) : string =
+  match difficulty with Easy -> "Easy" | Medium -> "Medium" | Hard -> "Hard"
+
+let status_name (status : Game.status) : string =
+  match status with
+  | In_progress -> "in_progress"
+  | Won -> "won"
+  | Gave_up _ -> "gave_up"
+
+let words_json (words : string list) : json =
+  `List (List.map (fun word -> `String word) words)
+
+(* Shown counting from 1, like [lock_position]. *)
+let lock_json (lock : Ladder.lock option) : json =
+  match lock with
+  | None -> `Null
+  | Some { position; letter } ->
+      `Assoc
+        [
+          ("position", `Int (position + 1));
+          ("letter", `String (String.make 1 letter));
+        ]
+
+(* Everything the page shows, plus the game for the browser to send back. *)
+let game_response ?(extra : (string * json) list = []) (game : Game.t) : json =
+  let puzzle = Game.puzzle game in
+  let solution =
+    match Game.status game with
+    | Gave_up solution -> [ ("solution", words_json solution) ]
+    | In_progress | Won -> []
+  in
+  `Assoc
+    ([
+       ("game", Game.to_yojson game);
+       ("start", `String puzzle.start);
+       ("target", `String puzzle.target);
+       ("difficulty", `String (difficulty_name puzzle.difficulty));
+       ("lock", lock_json puzzle.lock);
+       ("optimal_steps", `Int puzzle.optimal_steps);
+       ("ladder", words_json (Game.ladder game));
+       ("status", `String (status_name (Game.status game)));
+       ("hints_used", `Int (Game.hints_used game));
+       ("score", `Int (Game.score game));
+     ]
+    @ solution @ extra)
+
+(* Handlers for each route. *)
+
+(* The player's own start, target and lock. *)
+let custom_puzzle (env : env) (request : json) : (Puzzle.t, string) result =
+  let* start = word_field "start" request in
+  let* target = word_field "target" request in
+  let* lock_position = lock_position request in
+  Puzzle.custom env.full ~start ~target ~lock_position
+
+let new_game (env : env) (rng : Random.State.t) (request : json) :
+    (Game.t, string) result =
+  match field "difficulty" request with
+  | None -> custom_puzzle env request |> Result.map Game.start
+  | Some _ -> (
+      let* difficulty =
+        Result.bind (string_field "difficulty" request) difficulty_of_string
+      in
+      let* mode =
+        match field "mode" request with
+        | None -> Ok Puzzle.Classic
+        | Some _ -> Result.bind (string_field "mode" request) mode_of_string
+      in
+      match
+        Puzzle.generate ~full:env.full ~common:env.common difficulty mode rng
+      with
+      | Some puzzle -> Ok (Game.start puzzle)
+      | None -> Error "couldn't make a puzzle, try again")
+
+let guess (env : env) (request : json) : (json, string) result =
+  let* game = game_field request in
+  let* word = word_field "word" request in
+  Game.guess env.full game word
+  |> Result.map game_response
+  |> Result.map_error Ladder.string_of_step_error
+
+let hint (env : env) (request : json) : (json, string) result =
+  let* game = game_field request in
+  match (Game.hint env.full game, Game.status game) with
+  | Some (game, word), _ ->
+      Ok (game_response ~extra:[ ("hint", `String word) ] game)
+  | None, In_progress ->
+      Error
+        (Printf.sprintf "No ladder from %S reaches %S. Try undoing."
+           (Game.current_word game) (Game.puzzle game).target)
+  | None, (Won | Gave_up _) -> Error "the game is over"
+
+let solve (env : env) (request : json) : (json, string) result =
+  let* puzzle = custom_puzzle env request in
+  match
+    Solver.best_ladder env.full ~lock:puzzle.lock puzzle.start puzzle.target
+  with
+  | Some ladder ->
+      Ok
+        (`Assoc
+           [
+             ("steps", `Int (List.length ladder - 1));
+             ("ladder", words_json ladder);
+           ])
+  | None -> Error "no ladder connects these words"
+
+let handle (env : env) (rng : Random.State.t) (route : route) (request : json) :
+    (json, string) result =
+  match route with
+  | New_game -> new_game env rng request |> Result.map game_response
+  | Guess -> guess env request
+  | Hint -> hint env request
+  | Undo ->
+      game_field request
+      |> Result.map (fun game -> game_response (Game.undo game))
+  | Give_up ->
+      game_field request
+      |> Result.map (fun game -> game_response (Game.give_up env.full game))
+  | Solve -> solve env request
