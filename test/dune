@@ -34,3 +34,8 @@
  (name test_solver)
  (modules test_solver)
  (libraries word_ladder ounit2))
+
+(test
+ (name test_api)
+ (modules test_api)
+ (libraries word_ladder ounit2 yojson))

@@ -20,6 +20,7 @@ opam install . --deps-only --with-test   # install dependencies
 dune build                   # build the library
 dune test                    # run every test suite
 dune exec example/maze/maze.exe   # the search library on a non-word graph
+dune exec bin/server.exe     # the game server, at http://localhost:8080
 ```
 
 ### Coverage
@@ -32,7 +33,8 @@ have to be written outside dune's sandbox, or they are discarded with it, so
 COV=$(mktemp -d)
 dune build --instrument-with bisect_ppx_ng @all
 (cd _build/default/test &&
-   for t in test_bfs test_ladder test_puzzle test_dictionary test_game test_solver; do
+   for t in test_bfs test_ladder test_puzzle test_dictionary test_game \
+            test_solver test_api; do
      BISECT_FILE=$COV/$t ./$t.exe > /dev/null
    done)
 bisect-ppx-report summary --coverage-path $COV --per-file
@@ -45,13 +47,14 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
  99.38 %   159/160    src/puzzle.ml
  98.99 %    98/99     src/solver.ml
  98.81 %    83/84     src/ladder.ml
- 68.25 %    43/63     src/game.ml
- 95.74 %   517/540    Project coverage
+ 80.43 %   111/138    src/api.ml
+ 77.78 %    49/63     src/game.ml
+ 93.51 %   634/678    Project coverage
 ```
 
-Every module but `Game` is now within a point or two of full coverage.
-`Search.Bfs` and `Dictionary` are complete, and in the other three the one
-line left apiece is one that cannot be reached:
+The five modules the game's rules live in are within a point or two of full
+coverage. `Search.Bfs` and `Dictionary` are complete, and in the other three
+the one line left apiece is one that cannot be reached:
 
 - `ladder.ml` — the `invalid_arg` guard on an empty ladder, which
   `check_step`'s own documented precondition forbids reaching.
@@ -63,11 +66,11 @@ line left apiece is one that cannot be reached:
   target reachable under the lock is missing from the distances without it.
   Reachable under a lock implies reachable without one, so it never is.
 
-`Game`'s remaining fifth is the one real gap left in `src/`. Its tests cover
-`start`, `undo`, the scoring table, the JSON round trip, and what each action
-does once the game is over — but none of `guess`, `hint` and `give_up` on a
-game still in progress, which is to say none of the paths that do the work.
-It is Kyle's to close before the Dec 16 target of 90% per module.
+`Api` at 80.43% and `Game` at 77.78% are the two modules still short of the
+Dec 16 target of 90%, and between them they are the whole of the gap. In
+`Game` it is `hint` and `give_up` on a game in progress; in `Api` it is
+mostly the error paths, which is the half of a request handler worth testing
+and the half a browser never exercises by accident.
 
 Measuring this is worth doing rather than guessing at, twice over. `Ladder`
 sat at 56% until the run showed that the gap was not the rules at all but the
@@ -98,31 +101,41 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 43 |
 | [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty tables, `hardness`, `generate` for both modes, `custom` | 44 |
 | [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, wildcard-bucket index, `neighbors`, familiarity weights | 11 |
-| [`Game`](src/game.mli) | **Complete**, and no longer waiting on anything: `hint` and `give_up` have a working `Solver` under them. Their tests are still to write | 16 |
+| [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 24 |
+| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 19 |
+| Front end ([`static/`](static/)) | Home page and game page: guessing, hints, undo, give up, locked letter display, saving to `localStorage` | checked in a browser |
 
-**220 tests, all passing.** Every commit in the history builds and passes its
+**247 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
-A whole game can now be played through the library: `Puzzle.generate` finds a
-puzzle at any difficulty in either mode, `Game.hint` walks it to a win one
-word at a time, `Game.give_up` reveals a solution that `Ladder.is_valid`
-accepts, and `Game.score` charges for the hints. What is missing is the way
-in: nothing but the test suites calls any of it yet.
+**The game is playable end to end.** `dune exec bin/server.exe` serves the
+home and game pages, and the routes that each half of the project was
+waiting on the other for now answer: `/api/new` generates at any difficulty
+in either mode, `/api/hint` walks the best ladder a word at a time,
+`/api/give-up` reveals a solution `Ladder.is_valid` accepts, `/api/solve`
+answers the design doc's `black` to `white` in its seven steps, and the
+score charges for the hints. Every endpoint in section 2.6 was checked with
+`curl`, the error cases included.
 
 ## Not working yet
 
-Nothing in `src/` raises any more: the last of the stubs went when `Puzzle`
-landed. What is left is the way in and the tuning.
+Nothing in `src/` raises or waits on anything else any more: the last of the
+stubs went when `Puzzle` landed, and `Api` and the pages landed on top of
+them. What is left is tuning and polish.
 
-- `Api` is an interface only — [`src/api.mli`](src/api.mli), listed in
-  `src/dune` under `modules_without_implementation` so the build expects no
-  `api.ml` yet. The server, `bin/solve.ml` and the front end are not written.
-- `Game.guess`, `hint` and `give_up` are tested only on a game that is
-  already over, which is the whole of the coverage gap in `src/`.
-- `Puzzle.hardness` has its first set of weights, not its tuned ones. The
-  shape is meant to last and the four numbers are meant to move, which is the
-  Dec 14 play-testing job, along with the familiarity tiers.
-- The solver page and the win and give-up screens.
+- **The difficulty weights are untuned.** `Puzzle.hardness` has the first
+  version of its four weights, and the familiarity tiers have theirs. The
+  shape is meant to last and the numbers are meant to move; that is the
+  Dec 14 play-testing job. It shows: an Easy puzzle generated while the
+  endpoints were being checked was `mib` to `con`, which is two real words
+  and no fun at all, so `common.txt` and the tiers need a pass together.
+- **The solver page** (section 2.4). `/api/solve` is finished and answers
+  it; nothing on the front end calls it yet. The win and give-up screens are
+  basic versions on the game page.
+- **`bin/solve.exe`** (section 2.5), the command line solver.
+- **Coverage on `Api` and `Game`**, which are the two modules under the
+  Dec 16 target of 90%.
+- Error message wording and styling.
 
 ## The general library: `src/search/`
 

@@ -1,6 +1,7 @@
+(* [Gave_up] holds the revealed solution. *)
 type status = In_progress | Won | Gave_up of string list [@@deriving yojson]
 
-(* Converts to JSON so the browser can hold the game between requests. *)
+(* JSON lets the browser hold the game between requests. *)
 type t = {
   puzzle : Puzzle.t; (* Never changes during a game. *)
   ladder : string list; (* Oldest first, so it starts with the start word. *)
@@ -13,6 +14,7 @@ type t = {
 let start (puzzle : Puzzle.t) : t =
   { puzzle; ladder = [ puzzle.start ]; hints_used = 0; status = In_progress }
 
+(* Getters, since [t] is hidden outside this module. *)
 let puzzle (game : t) : Puzzle.t = game.puzzle
 let ladder (game : t) : string list = game.ladder
 let status (game : t) : status = game.status
@@ -32,7 +34,7 @@ let guess (dict : Dictionary.t) (game : t) (word : string) :
       Ladder.check_step dict ~lock:game.puzzle.lock ~ladder:game.ladder word
       |> Result.map (fun () -> add_word game word)
 
-(* Every word except the last. *)
+(* [words] without its last word. *)
 let rec drop_last (words : string list) : string list =
   match words with [] | [ _ ] -> [] | word :: rest -> word :: drop_last rest
 
@@ -46,7 +48,7 @@ let undo (game : t) : t =
 let current_word (game : t) : string =
   List.nth game.ladder (List.length game.ladder - 1)
 
-(* Plays the next word of the best ladder and counts a hint. *)
+(* Plays the next best word and counts a hint. [None] if over or stuck. *)
 let hint (dict : Dictionary.t) (game : t) : (t * string) option =
   match game.status with
   | Won | Gave_up _ -> None (* Nothing to hint. *)
@@ -73,7 +75,7 @@ let give_up (dict : Dictionary.t) (game : t) : t =
       in
       { game with status = Gave_up solution }
 
-(* 100, minus 10 per extra step and 15 per hint, at least 10 for a win. *)
+(* 0 unless won, else 100 - 10 per extra step - 15 per hint, at least 10. *)
 let score (game : t) : int =
   match game.status with
   | In_progress | Gave_up _ -> 0 (* Only wins score. *)

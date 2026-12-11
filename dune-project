@@ -13,7 +13,6 @@
 
 (package
  (name word_ladder)
- (allow_empty)
  (synopsis "A word ladder game in OCaml")
  (description
   "Turn one word into another, changing one letter at a time. Includes a general breadth-first search library and a Dream web server.")

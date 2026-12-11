@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Word Ladder</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <main>
+      <!-- Filled in by game.js from the saved game. -->
+      <h1 id="title"></h1>
+      <p id="info"></p>
+      <p id="lock" hidden></p>
+
+      <!-- The player's words so far, start word first. -->
+      <ol id="ladder"></ol>
+
+      <!-- Controls, hidden once the game ends. -->
+      <section id="play">
+        <form id="guess-form" class="row">
+          <label>Next word
+            <input id="guess" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </label>
+          <button>Submit</button>
+        </form>
+        <div class="row">
+          <button id="hint">Hint</button>
+          <button id="undo">Undo</button>
+          <button id="give-up">Give up</button>
+          <a class="button" href="/">New game</a>
+        </div>
+        <p id="counts"></p>
+      </section>
+
+      <!-- Errors and hints, then the win or give-up summary. -->
+      <p id="message"></p>
+      <section id="result" hidden></section>
+    </main>
+    <!-- common.js first: game.js uses its functions. -->
+    <script src="/common.js"></script>
+    <script src="/game.js"></script>
+  </body>
+</html>

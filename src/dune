@@ -4,5 +4,4 @@
  (preprocess
   (pps ppx_deriving_yojson))
  (instrumentation
-  (backend bisect_ppx_ng))
- (modules_without_implementation api))
+  (backend bisect_ppx_ng)))
