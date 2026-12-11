@@ -20,6 +20,11 @@ let name = function
   | Puzzle.Medium -> "Medium"
   | Puzzle.Hard -> "Hard"
 
+(* A mode's name, likewise. *)
+let mode_name = function
+  | Puzzle.Classic -> "Classic"
+  | Puzzle.Locked_letter -> "Locked_letter"
+
 (* A step range as text, for failed comparisons. *)
 let show_range (low, high) = Printf.sprintf "(%d, %d)" low high
 
@@ -135,6 +140,18 @@ let json_tests =
       | Error _ -> ()
       | Ok p -> assert_failure ("read a puzzle out of a string: " ^ show_puzzle p)
     );
+    ( "JSON: a difficulty or mode that is not one of them is rejected"
+    >:: fun _ ->
+      (* The reading half of each conversion has a failure case of its own,
+         and these are what the browser would send by sending a stale or
+         mistyped name. Both are read from a string, so a wrong string is the
+         case to try: "Hard" is a difficulty and not a mode. *)
+      (match Puzzle.difficulty_of_yojson (`String "Impossible") with
+      | Error _ -> ()
+      | Ok d -> assert_failure ("read a difficulty: " ^ name d));
+      match Puzzle.mode_of_yojson (`String "Hard") with
+      | Error _ -> ()
+      | Ok m -> assert_failure ("read a mode: " ^ mode_name m) );
   ]
 
 (* ------------------------------------------------------------------ *)
@@ -368,6 +385,19 @@ let custom_dict =
    way round through lad, led and leg, which changes the b. *)
 let detour_dict = Dictionary.of_words [ "bad"; "lad"; "led"; "leg"; "beg" ]
 
+(* A third fixture: eight words that form one path and nothing else. Every
+   word is one letter from its neighbors in the list and two or more from
+   every other word in it, so the only way between any two of them is along
+   the chain and the distance is the gap between their positions. That is what
+   lets a step count be read off this list by eye:
+
+     felt - feet - meet - meat - mean - lean - leak - weak
+
+   which is what the difficulty bands have to be checked against. *)
+let chain_dict =
+  Dictionary.of_words
+    [ "felt"; "feet"; "meet"; "meat"; "mean"; "lean"; "leak"; "weak" ]
+
 let show_custom = function
   | Ok p -> "Ok " ^ show_puzzle p
   | Error e -> "Error " ^ e
@@ -431,20 +461,31 @@ let custom_tests =
           ("bond", "lord", Some 1);
         ] );
     ( "custom: every difficulty is reachable from the step count" >:: fun _ ->
-      (* The three bands, by the rule difficulty_of_steps follows. *)
+      (* Asked of custom itself, over the chain, rather than of a copy of the
+         rule written out here: a copy would agree with itself whatever
+         difficulty_of_steps did. One end of the chain reaches the other in
+         seven steps and nothing shorter, so walking the target back along it
+         walks the step count down through all three bands. *)
       List.iter
-        (fun (steps, expected) ->
-          let difficulty =
-            if steps <= snd (Puzzle.step_range Puzzle.Easy) then Puzzle.Easy
-            else if steps <= snd (Puzzle.step_range Puzzle.Medium) then
-              Puzzle.Medium
-            else Puzzle.Hard
-          in
-          assert_equal
-            ~msg:(string_of_int steps ^ " steps")
-            ~printer:name expected difficulty)
-        [ (1, Puzzle.Easy); (4, Puzzle.Easy); (5, Puzzle.Medium);
-          (6, Puzzle.Medium); (7, Puzzle.Hard); (20, Puzzle.Hard) ] );
+        (fun (target, steps, expected) ->
+          match
+            Puzzle.custom chain_dict ~start:"felt" ~target ~lock_position:None
+          with
+          | Error e -> assert_failure (target ^ ": " ^ e)
+          | Ok (p : Puzzle.t) ->
+              assert_equal
+                ~msg:(target ^ ": steps")
+                ~printer:string_of_int steps p.optimal_steps;
+              assert_equal
+                ~msg:(target ^ ": difficulty")
+                ~printer:name expected p.difficulty)
+        [
+          ("meat", 3, Puzzle.Easy);
+          ("mean", 4, Puzzle.Easy);
+          ("lean", 5, Puzzle.Medium);
+          ("leak", 6, Puzzle.Medium);
+          ("weak", 7, Puzzle.Hard);
+        ] );
     ( "custom: a start that is not a word" >:: fun _ ->
       assert_custom_error custom_dict ~start:"wrom" ~target:"warm"
         ~lock_position:None {|"wrom" is not a word|} );
@@ -505,10 +546,6 @@ let lists =
       Dictionary.load "../data/common.txt" )
 
 let modes = [ Puzzle.Classic; Puzzle.Locked_letter ]
-
-let mode_name = function
-  | Puzzle.Classic -> "Classic"
-  | Puzzle.Locked_letter -> "Locked_letter"
 
 (* Five seeds for each difficulty and mode. Enough that a generator which
    only works by luck shows up, few enough that the suite stays quick. *)
@@ -723,6 +760,26 @@ let generate_tests =
                    (Random.State.make [| 1 |])))
             modes)
         difficulties );
+    ( "generate: a start with nothing to aim at gives None once the retries \
+       run out"
+    >:: fun _ ->
+      (* The other two None cases above never pick a start at all: one list is
+         empty and the other has no word of the right length. Here the start
+         is found every time and it is the targets that run out, since the
+         only three-letter word in the list is the start itself. So this is
+         the case that spends the whole retry budget and then gives up, which
+         is the branch that keeps a generator that can find nothing from
+         searching forever. *)
+      let full, _ = Lazy.force lists in
+      List.iter
+        (fun mode ->
+          assert_equal
+            ~msg:(mode_name mode)
+            ~printer:(function None -> "none" | Some p -> show_puzzle p)
+            None
+            (Puzzle.generate ~full ~common:(Dictionary.of_words [ "cat" ])
+               Puzzle.Easy mode (Random.State.make [| 1 |])))
+        modes );
     ( "generate: a common list with no word of the needed length gives None"
     >:: fun _ ->
       (* Easy wants three letters, so a list of four-letter words leaves it

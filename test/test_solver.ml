@@ -492,10 +492,56 @@ let forgiveness_tests =
         (Solver.forgiveness dict ~lock:None "cold" "cold") );
   ]
 
+(* ------------------------------------------------------------------ *)
+(* JSON                                                               *)
+(* ------------------------------------------------------------------ *)
+
+(* stats is public in the interface and carries the measures Api sends to the
+   solver page, so its derived conversion is part of what the module promises
+   and is tested like the rest of it. Two of the four fields are floats, which
+   is the half of a round trip worth doubting. *)
+let show_stats s = Yojson.Safe.to_string (Solver.stats_to_yojson s)
+
+let json_tests =
+  [
+    ( "JSON: stats survive a round trip" >:: fun _ ->
+      List.iter
+        (fun (s : Solver.stats) ->
+          match Solver.stats_of_yojson (Solver.stats_to_yojson s) with
+          | Error e -> assert_failure (show_stats s ^ ": " ^ e)
+          | Ok back ->
+              assert_bool
+                (show_stats s ^ " came back as " ^ show_stats back)
+                (stats_equal ("w", s) ("w", back)))
+        [
+          (* The real stats of cold-to-warm, and the degenerate ones of a
+             target reached from itself. *)
+          {
+            Solver.distance = 4;
+            ladders = 3;
+            weighted_ladders = 1.02;
+            easiest_weight = 1.0;
+          };
+          {
+            Solver.distance = 0;
+            ladders = 1;
+            weighted_ladders = 1.0;
+            easiest_weight = 1.0;
+          };
+        ] );
+    ( "JSON: nonsense is rejected rather than accepted" >:: fun _ ->
+      (* A reader that accepted this would hand Puzzle.hardness a stats block
+         made of defaults. *)
+      match Solver.stats_of_yojson (`String "cold") with
+      | Error _ -> ()
+      | Ok s -> assert_failure ("read stats out of a string: " ^ show_stats s)
+    );
+  ]
+
 let suite =
   "Solver"
   >::: fixture_tests @ neighbors_tests @ shortest_ladder_tests @ distance_tests
        @ distances_from_tests @ stats_from_tests @ best_ladder_tests
-       @ forgiveness_tests
+       @ forgiveness_tests @ json_tests
 
 let () = run_test_tt_main suite
