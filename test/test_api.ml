@@ -1,14 +1,19 @@
+(* Tests for Api: routes, response fields, guesses and error messages. *)
+
 open OUnit2
 open Word_ladder
 
+(* A tiny dictionary: the cold -> warm ladder, with only the ends common. *)
 let env : Api.env =
   {
     full = Dictionary.of_words [ "cold"; "cord"; "card"; "ward"; "warm" ];
     common = Dictionary.of_words [ "cold"; "warm" ];
   }
 
+(* Fixed seed so random puzzles are the same every run. *)
 let rng = Random.State.make [| 0 |]
 
+(* A word list as JSON. *)
 let words (list : string list) : Yojson.Safe.t =
   `List (List.map (fun word -> `String word) list)
 
@@ -31,6 +36,7 @@ let game_json ?(lock = `Null) ?(hints = 0) (ladder : string list)
       ("status", status);
     ]
 
+(* Statuses as ppx_deriving_yojson writes them. *)
 let in_progress = `List [ `String "In_progress" ]
 let won = `List [ `String "Won" ]
 let won_ladder = [ "cold"; "cord"; "card"; "ward"; "warm" ]
@@ -47,6 +53,7 @@ let error (route : Api.route) (request : Yojson.Safe.t) : string =
   | Ok response -> assert_failure (Yojson.Safe.to_string response)
   | Error message -> message
 
+(* The field [name] of a JSON object, failing if it isn't there. *)
 let member (name : string) (json : Yojson.Safe.t) : Yojson.Safe.t =
   match json with
   | `Assoc fields -> (
@@ -55,9 +62,11 @@ let member (name : string) (json : Yojson.Safe.t) : Yojson.Safe.t =
       | None -> assert_failure ("no field " ^ name))
   | _ -> assert_failure "not an object"
 
+(* Whether a JSON object has the field [name]. *)
 let has_field (name : string) (json : Yojson.Safe.t) : bool =
   match json with `Assoc fields -> List.mem_assoc name fields | _ -> false
 
+(* assert_equal that prints JSON when it fails. *)
 let assert_json (expected : Yojson.Safe.t) (actual : Yojson.Safe.t) : unit =
   assert_equal ~printer:Yojson.Safe.to_string expected actual
 
@@ -139,6 +148,32 @@ let response_tests =
       assert_json (words won_ladder) (member "solution" response) );
   ]
 
+(* A guess request on [game]. *)
+let guess_request (game : Yojson.Safe.t) (word : string) : Yojson.Safe.t =
+  `Assoc [ ("game", game); ("word", `String word) ]
+
+(* [start] is a new game: just "cold". *)
+let guess_tests =
+  let start = game_json [ "cold" ] in_progress in
+  [
+    (* An accepted guess comes back in the ladder, lowercased. *)
+    ( "guess accepted" >:: fun _ ->
+      let response = ok Api.Guess (guess_request start " CORD ") in
+      assert_json (words [ "cold"; "cord" ]) (member "ladder" response);
+      assert_json (`String "in_progress") (member "status" response) );
+    (* A rejected guess is the message the page shows. *)
+    ( "guess rejected" >:: fun _ ->
+      assert_equal ~printer:Fun.id "\"cald\" is not a word"
+        (error Api.Guess (guess_request start "cald")) );
+    (* The winning guess reports the final score. *)
+    ( "guess wins" >:: fun _ ->
+      let game = game_json [ "cold"; "cord"; "card"; "ward" ] in_progress in
+      let response = ok Api.Guess (guess_request game "warm") in
+      assert_json (`String "won") (member "status" response);
+      assert_json (`Int 100) (member "score" response) );
+  ]
+
+(* [finished] is a request with a won game. *)
 let error_tests =
   let finished = `Assoc [ ("game", game_json won_ladder won) ] in
   [
@@ -198,4 +233,5 @@ let error_tests =
   ]
 
 let () =
-  run_test_tt_main ("api" >::: route_tests @ response_tests @ error_tests)
+  run_test_tt_main
+    ("api" >::: route_tests @ response_tests @ guess_tests @ error_tests)

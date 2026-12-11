@@ -1,11 +1,44 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Word Ladder</title>
+    <link rel="stylesheet" href="/style.css">
   </head>
   <body>
-    <h1>Word Ladder</h1>
-    <p>The game pages are coming soon. The API is at <code>/api/...</code>.</p>
+    <main>
+      <h1>Word Ladder</h1>
+      <p>Change one letter at a time to reach the target word.</p>
+
+      <!-- Random puzzles. home.js reads data-difficulty and the mode. -->
+      <h2>New game</h2>
+      <div class="row">
+        <button data-difficulty="Easy">Easy<small>3 letters · 3-4 steps</small></button>
+        <button data-difficulty="Medium">Medium<small>4 letters · 4-6 steps</small></button>
+        <button data-difficulty="Hard">Hard<small>5 letters · 6-9 steps</small></button>
+      </div>
+      <p>
+        Mode:
+        <label><input type="radio" name="mode" value="Classic" checked> Classic</label>
+        <label><input type="radio" name="mode" value="Locked_letter"> Locked letter</label>
+      </p>
+
+      <!-- The player's own words. Lock letter counts from 1 and is optional. -->
+      <h2>Custom</h2>
+      <form id="custom" class="row">
+        <label>Start <input id="start" required autocomplete="off" spellcheck="false"></label>
+        <label>Target <input id="target" required autocomplete="off" spellcheck="false"></label>
+        <label>Lock letter <input id="lock" type="number" min="1" placeholder="none"></label>
+        <button>Play</button>
+      </form>
+
+      <!-- Errors, and Resume (only shown when a game is saved). -->
+      <p id="message" class="error"></p>
+      <button id="resume" hidden>Resume saved game</button>
+    </main>
+    <!-- common.js first: home.js uses its functions. -->
+    <script src="/common.js"></script>
+    <script src="/home.js"></script>
   </body>
 </html>

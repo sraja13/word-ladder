@@ -1,0 +1,106 @@
+/* Styles for both pages. */
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #f6f6f3;
+  color: #222;
+}
+
+/* Centered column. */
+main {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+h1 {
+  letter-spacing: 0.05em;
+}
+
+/* Buttons and inputs side by side, wrapping on narrow screens. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin: 12px 0;
+}
+
+/* Links styled as buttons use .button. */
+button,
+.button {
+  padding: 8px 16px;
+  border: 1px solid #999;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  background: #eee;
+}
+
+/* The size and steps under each difficulty. */
+button small {
+  display: block;
+  color: #666;
+  font-size: 0.75em;
+}
+
+input {
+  padding: 6px 8px;
+  border: 1px solid #999;
+  border-radius: 6px;
+  font: inherit;
+}
+
+/* The lock position box only needs a digit. */
+input[type="number"] {
+  width: 5em;
+}
+
+/* The ladder on the game page. */
+#ladder {
+  font-size: 1.4em;
+}
+
+#ladder li {
+  margin: 6px 0;
+}
+
+/* One box per letter, all the same width so the letters line up. */
+.word span {
+  display: inline-block;
+  width: 1.4em;
+  text-align: center;
+  font-family: ui-monospace, monospace;
+}
+
+/* The letter that changed from the word above. */
+.word .changed {
+  background: #ffe28a;
+  border-radius: 4px;
+}
+
+/* The letter that can't change in locked letter mode. */
+.word .locked {
+  outline: 2px solid #3a6ea5;
+  border-radius: 4px;
+}
+
+.error {
+  color: #b00020;
+}
+
+/* The win or give-up summary. */
+#result {
+  padding: 16px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: white;
+}

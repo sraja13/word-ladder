@@ -47,9 +47,9 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
  96.61 %    57/59     src/dictionary.ml
  84.85 %    28/33     src/puzzle.ml
  80.43 %   111/138    src/api.ml
- 68.25 %    43/63     src/game.ml
+ 77.78 %    49/63     src/game.ml
   0.00 %     0/20     src/solver.ml
- 84.11 %   397/472    Project coverage
+ 85.38 %   403/472    Project coverage
 ```
 
 The uncovered lines are the stubs listed under "Not working yet": the
@@ -81,10 +81,11 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
 | [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
 | [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
-| [`Game`](src/game.mli) | **Complete**, but `hint` and `give_up` wait on the `Solver` stubs | 16 |
-| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages. Routes that generate or solve puzzles wait on the stubs | 16 |
+| [`Game`](src/game.mli) | **Complete**, but `hint` and `give_up` wait on the `Solver` stubs | 24 |
+| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages. Routes that generate or solve puzzles wait on the stubs | 19 |
+| Front end ([`static/`](static/)) | Home page and game page: guessing, undo, locked letter display, win screen, saving to `localStorage`. New game, hint and give up wait on the stubs | checked in a browser |
 
-**160 tests, all passing.** Every commit in the history builds and passes its
+**171 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 ## Not working yet
@@ -92,7 +93,8 @@ own tests on its own.
 - All of `Solver` (stubs in `src/solver.ml` so `Game` builds), and
   `Puzzle.hardness` / `generate` / `custom`, are stubs that raise. They are no
   longer blocked — `Dictionary` landed — they are simply not written yet.
-- The front end: `static/index.html` is a placeholder.
+- The solver page. The win and give-up screens are basic versions on the
+  game page.
 - Difficulty tuning, forgiveness, and locked-letter generation.
 
 ## The general library: `src/search/`
