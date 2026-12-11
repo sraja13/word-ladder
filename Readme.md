@@ -32,7 +32,7 @@ have to be written outside dune's sandbox, or they are discarded with it, so
 COV=$(mktemp -d)
 dune build --instrument-with bisect_ppx_ng @all
 (cd _build/default/test &&
-   for t in test_bfs test_ladder test_puzzle test_dictionary test_game; do
+   for t in test_bfs test_ladder test_puzzle test_dictionary test_game test_solver; do
      BISECT_FILE=$COV/$t ./$t.exe > /dev/null
    done)
 bisect-ppx-report summary --coverage-path $COV --per-file
@@ -41,26 +41,45 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
 
 ```
 100.00 %    75/75     src/search/bfs.ml
+100.00 %    59/59     src/dictionary.ml
+ 99.38 %   159/160    src/puzzle.ml
+ 98.99 %    98/99     src/solver.ml
  98.81 %    83/84     src/ladder.ml
- 96.61 %    57/59     src/dictionary.ml
- 84.85 %    28/33     src/puzzle.ml
  68.25 %    43/63     src/game.ml
-  0.00 %     0/20     src/solver.ml
- 85.63 %   286/334    Project coverage
+ 95.74 %   517/540    Project coverage
 ```
 
-The uncovered lines are the stubs listed under "Not working yet": the
-`failwith` bodies in `Puzzle` and `Solver`, and the parts of `Game` that call
-them. `Search.Bfs` is fully covered and `Ladder` is complete but for one
-unreachable branch of its derived JSON reader.
+Every module but `Game` is now within a point or two of full coverage.
+`Search.Bfs` and `Dictionary` are complete, and in the other three the one
+line left apiece is one that cannot be reached:
 
-Measuring this is worth doing rather than guessing at: `Ladder` sat at 56%
-until the run showed that the gap was not the rules at all but the
+- `ladder.ml` — the `invalid_arg` guard on an empty ladder, which
+  `check_step`'s own documented precondition forbids reaching.
+- `solver.ml` — the `None` branch of the greedy walk in `best_ladder`. A word
+  the search put at a positive distance always has a neighbor one step nearer,
+  so there is always a next word to take; the branch is there because the type
+  says it must be.
+- `puzzle.ml` — the matching case in `generate`'s lock preference, where a
+  target reachable under the lock is missing from the distances without it.
+  Reachable under a lock implies reachable without one, so it never is.
+
+`Game`'s remaining fifth is the one real gap left in `src/`. Its tests cover
+`start`, `undo`, the scoring table, the JSON round trip, and what each action
+does once the game is over — but none of `guess`, `hint` and `give_up` on a
+game still in progress, which is to say none of the paths that do the work.
+It is Kyle's to close before the Dec 16 target of 90% per module.
+
+Measuring this is worth doing rather than guessing at, twice over. `Ladder`
+sat at 56% until the run showed that the gap was not the rules at all but the
 `[@@deriving yojson]` functions on `lock` and `step_error`, which are public
-in the interface and had no tests. Adding the round trips took it to 98.81%.
-The project figure is held down by `Solver`, which is 20 unreached stub lines
-until its search code is written; the modules that are finished are all above
-96%.
+in the interface and had no tests; adding the round trips took it to 98.81%.
+The same thing then turned up in `Solver`, whose public `stats` record was
+converted to JSON and never read back, and in `Puzzle`, where the report
+pointed at a `custom` test that worked out the expected difficulty by
+repeating the rule it was meant to be checking — so it agreed with itself and
+left both of the module's difficulty bands untried. It is now asked of
+`Puzzle.custom` itself, over a fixture of eight words that form a single
+chain.
 
 The Dream web demos need two system libraries first:
 
@@ -76,20 +95,34 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 |---|---|---|
 | [`Search.Bfs`](src/search/bfs.mli) | **Complete.** `shortest_path`, `distances`, all four semirings, `Paths.summarize` | 56 |
 | [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
-| [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
-| [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
-| [`Game`](src/game.mli) | **Complete**, but `guess`, `hint` and `give_up` wait on the `Ladder` and `Solver` stubs | 16 |
+| [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 43 |
+| [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty tables, `hardness`, `generate` for both modes, `custom` | 44 |
+| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, wildcard-bucket index, `neighbors`, familiarity weights | 11 |
+| [`Game`](src/game.mli) | **Complete**, and no longer waiting on anything: `hint` and `give_up` have a working `Solver` under them. Their tests are still to write | 16 |
 
-**144 tests, all passing.** Every commit in the history builds and passes its
+**220 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
+
+A whole game can now be played through the library: `Puzzle.generate` finds a
+puzzle at any difficulty in either mode, `Game.hint` walks it to a win one
+word at a time, `Game.give_up` reveals a solution that `Ladder.is_valid`
+accepts, and `Game.score` charges for the hints. What is missing is the way
+in: nothing but the test suites calls any of it yet.
 
 ## Not working yet
 
-- All of `Solver` (stubs in `src/solver.ml` so `Game` builds), and
-  `Puzzle.hardness` / `generate` / `custom`, are stubs that raise. They are no
-  longer blocked — `Dictionary` landed — they are simply not written yet.
-- `Api`, the server and the front end are interfaces only.
-- Difficulty tuning, forgiveness, and locked-letter generation.
+Nothing in `src/` raises any more: the last of the stubs went when `Puzzle`
+landed. What is left is the way in and the tuning.
+
+- `Api` is an interface only — [`src/api.mli`](src/api.mli), listed in
+  `src/dune` under `modules_without_implementation` so the build expects no
+  `api.ml` yet. The server, `bin/solve.ml` and the front end are not written.
+- `Game.guess`, `hint` and `give_up` are tested only on a game that is
+  already over, which is the whole of the coverage gap in `src/`.
+- `Puzzle.hardness` has its first set of weights, not its tuned ones. The
+  shape is meant to last and the four numbers are meant to move, which is the
+  Dec 14 play-testing job, along with the familiarity tiers.
+- The solver page and the win and give-up screens.
 
 ## The general library: `src/search/`
 
