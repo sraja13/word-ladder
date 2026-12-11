@@ -10,10 +10,13 @@
  (modules test_ladder)
  (libraries word_ladder ounit2))
 
+; generate is tested against the real word lists, as test_dictionary is.
 (test
  (name test_puzzle)
  (modules test_puzzle)
- (libraries word_ladder ounit2))
+ (libraries word_ladder ounit2)
+ (deps
+  (glob_files ../data/*.txt)))
 
 (tests
  (names test_dictionary)
@@ -25,6 +28,11 @@
 (test
  (name test_game)
  (modules test_game)
+ (libraries word_ladder ounit2))
+
+(test
+ (name test_solver)
+ (modules test_solver)
  (libraries word_ladder ounit2))
 
 (test

@@ -1,3 +1,7 @@
+(* The interface in bfs.mli says what each of these is for; the comments here
+   say how it works. Both module types are repeated from the interface because
+   a module type has to be defined in the implementation as well. *)
+
 module type NODE = sig
   type t
 
@@ -13,6 +17,9 @@ module type SEMIRING = sig
   val times : t -> t -> t
 end
 
+(* Counting shortest paths: with every node weight [one = 1], extending a path
+   leaves its value alone and merging two sets of paths adds their sizes, so a
+   node's value ends up being how many shortest paths reach it. *)
 module Count = struct
   type t = int
 
@@ -22,6 +29,10 @@ module Count = struct
   let times = ( * )
 end
 
+(* Adding up weighted paths: [times] multiplies a path's node weights together
+   and [plus] totals the products, so a node's value is the summed weight of
+   all its shortest paths. Used to ask how much good-word choice a puzzle
+   offers in total. *)
 module Sum_product = struct
   type t = float
 
@@ -31,6 +42,11 @@ module Sum_product = struct
   let times = ( *. )
 end
 
+(* Keeping only the best weighted path: same [times] as above, but [plus]
+   takes the larger of two path weights instead of totalling them, so a node's
+   value is the weight of its single best shortest path. [Float.max] is the
+   [plus] here, and [0.] its identity on the non-negative weights we use, so
+   the semiring laws still hold. Used to pick the ladder to show a player. *)
 module Max_product = struct
   type t = float
 
@@ -40,6 +56,10 @@ module Max_product = struct
   let times = ( *. )
 end
 
+(* Two semirings run side by side: each operation works on the left component
+   with [A] and the right with [B], and neither side can see the other. Since
+   the laws hold componentwise, the pair is a semiring whenever both halves
+   are, which lets one search compute two summaries for the price of one. *)
 module Product (A : SEMIRING) (B : SEMIRING) = struct
   type t = A.t * B.t
 
@@ -56,9 +76,15 @@ module Fifo = struct
   type 'a t = { front : 'a list; back : 'a list }
 
   let empty = { front = []; back = [] }
+
+  (* Newest element goes on the front of [back], so [back] is in reverse
+     arrival order and reversing it restores the queue order. *)
   let push x q = { q with back = x :: q.back }
   let singleton x = push x empty
 
+  (* Takes the oldest element off [front]. When [front] is empty, flips
+     [back] into place and retries; the recursion goes around at most once,
+     because after the flip [front] holds everything [back] did. *)
   let rec pop q =
     match q.front with
     | x :: front -> Some (x, { q with front })
@@ -69,6 +95,9 @@ module Fifo = struct
 end
 
 module Make (Node : NODE) = struct
+  (* Node-keyed maps are how every search below remembers what it has seen.
+     [Node.compare] is the only thing the library knows about a node, which is
+     why a map and not a hash table. *)
   module Map = Map.Make (Node)
 
   type neighbors = Node.t -> Node.t list
@@ -78,11 +107,20 @@ module Make (Node : NODE) = struct
        mapped to the node it was discovered from ([None] for [start]). A node
        is recorded the moment it is enqueued, which is what makes the first
        path found to [goal] a shortest one. *)
+
+    (* Walks the parent links from [node] back to [start], building the path
+       forwards in [acc] as it goes, so the result reads start to goal. *)
     let rec rebuild parents node acc =
       match Map.find node parents with
       | None -> node :: acc
       | Some parent -> rebuild parents parent (node :: acc)
     in
+    (* Looks at the neighbors [vs] of the node [u] just popped, one at a time.
+       An already-discovered neighbor is skipped; a new one is recorded with
+       [u] as its parent and enqueued for its own turn. The goal is checked
+       here, at discovery, rather than when it is popped, so the search stops
+       as soon as the goal is seen instead of first expanding everything else
+       at the same distance. *)
     let rec scan u vs queue parents =
       match vs with
       | [] -> advance queue parents
@@ -92,20 +130,31 @@ module Make (Node : NODE) = struct
             let parents = Map.add v (Some u) parents in
             if Node.compare v goal = 0 then Some (rebuild parents v [])
             else scan u vs (Fifo.push v queue) parents
+    (* Takes the next node off the queue and scans it. An empty queue means
+       everything reachable has been visited without finding the goal. *)
     and advance queue parents =
       match Fifo.pop queue with
       | None -> None
       | Some (u, queue) -> scan u (neighbors u) queue parents
     in
+    (* [scan] only ever tests newly discovered nodes against the goal, and
+       [start] is never discovered, so the equal case is settled up front. *)
     if Node.compare start goal = 0 then Some [ start ]
     else advance (Fifo.singleton start) (Map.singleton start None)
 
   let distances ~neighbors start =
+    (* [dist] is both the visited set and the answer being built: a node is
+       added with its distance when it is enqueued, and never revisited, so
+       the distance first recorded is the shortest one. [acc] collects nodes
+       as they are popped, newest first, and is reversed at the end; since the
+       queue hands nodes back in non-decreasing distance, that puts the result
+       in increasing order of distance. *)
     let rec advance queue dist acc =
       match Fifo.pop queue with
       | None -> List.rev acc
       | Some (u, queue) ->
           let d = Map.find u dist in
+          (* Every neighbor not yet seen sits one step further out than [u]. *)
           let queue, dist =
             List.fold_left
               (fun (queue, dist) v ->
@@ -124,7 +173,9 @@ module Make (Node : NODE) = struct
       (* Nodes come off the queue in non-decreasing distance, so every node at
          distance [d] is processed before any node at distance [d + 1] is
          popped. A node's value is therefore complete when it is popped: all
-         of its predecessors on shortest paths have already contributed. *)
+         of its predecessors on shortest paths have already contributed. That
+         is also why [weight] is called at most once per node, and why [acc]
+         reversed at the end is in increasing order of distance. *)
       let rec advance queue state acc =
         match Fifo.pop queue with
         | None -> List.rev acc
@@ -137,10 +188,14 @@ module Make (Node : NODE) = struct
               if Node.compare u start = 0 then value
               else S.times value (weight u)
             in
+            (* Each neighbor falls into one of three cases, told apart by the
+               distance already recorded for it. *)
             let queue, state =
               List.fold_left
                 (fun (queue, state) v ->
                   match Map.find_opt v state with
+                  (* First time [v] is seen: [u] gives it both its distance
+                     and its starting value, and it joins the queue. *)
                   | None ->
                       ( Fifo.push v queue,
                         Map.add v { distance = d + 1; value = extended } state
@@ -157,6 +212,8 @@ module Make (Node : NODE) = struct
             in
             advance queue state ((u, summary) :: acc)
       in
+      (* The start is at distance 0 and its value is [S.one], the value of a
+         path with no interior nodes. *)
       advance (Fifo.singleton start)
         (Map.singleton start { distance = 0; value = S.one })
         []

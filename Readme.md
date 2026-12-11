@@ -34,7 +34,7 @@ COV=$(mktemp -d)
 dune build --instrument-with bisect_ppx_ng @all
 (cd _build/default/test &&
    for t in test_bfs test_ladder test_puzzle test_dictionary test_game \
-            test_api; do
+            test_solver test_api; do
      BISECT_FILE=$COV/$t ./$t.exe > /dev/null
    done)
 bisect-ppx-report summary --coverage-path $COV --per-file
@@ -43,27 +43,46 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
 
 ```
 100.00 %    75/75     src/search/bfs.ml
+100.00 %    59/59     src/dictionary.ml
+ 99.38 %   159/160    src/puzzle.ml
+ 98.99 %    98/99     src/solver.ml
  98.81 %    83/84     src/ladder.ml
- 96.61 %    57/59     src/dictionary.ml
- 84.85 %    28/33     src/puzzle.ml
  80.43 %   111/138    src/api.ml
  77.78 %    49/63     src/game.ml
-  0.00 %     0/20     src/solver.ml
- 85.38 %   403/472    Project coverage
+ 93.51 %   634/678    Project coverage
 ```
 
-The uncovered lines are the stubs listed under "Not working yet": the
-`failwith` bodies in `Puzzle` and `Solver`, and the parts of `Game` that call
-them. `Search.Bfs` is fully covered and `Ladder` is complete but for one
-unreachable branch of its derived JSON reader.
+The five modules the game's rules live in are within a point or two of full
+coverage. `Search.Bfs` and `Dictionary` are complete, and in the other three
+the one line left apiece is one that cannot be reached:
 
-Measuring this is worth doing rather than guessing at: `Ladder` sat at 56%
-until the run showed that the gap was not the rules at all but the
+- `ladder.ml` — the `invalid_arg` guard on an empty ladder, which
+  `check_step`'s own documented precondition forbids reaching.
+- `solver.ml` — the `None` branch of the greedy walk in `best_ladder`. A word
+  the search put at a positive distance always has a neighbor one step nearer,
+  so there is always a next word to take; the branch is there because the type
+  says it must be.
+- `puzzle.ml` — the matching case in `generate`'s lock preference, where a
+  target reachable under the lock is missing from the distances without it.
+  Reachable under a lock implies reachable without one, so it never is.
+
+`Api` at 80.43% and `Game` at 77.78% are the two modules still short of the
+Dec 16 target of 90%, and between them they are the whole of the gap. In
+`Game` it is `hint` and `give_up` on a game in progress; in `Api` it is
+mostly the error paths, which is the half of a request handler worth testing
+and the half a browser never exercises by accident.
+
+Measuring this is worth doing rather than guessing at, twice over. `Ladder`
+sat at 56% until the run showed that the gap was not the rules at all but the
 `[@@deriving yojson]` functions on `lock` and `step_error`, which are public
-in the interface and had no tests. Adding the round trips took it to 98.81%.
-The project figure is held down by `Solver`, which is 20 unreached stub lines
-until its search code is written; the modules that are finished are all above
-96%.
+in the interface and had no tests; adding the round trips took it to 98.81%.
+The same thing then turned up in `Solver`, whose public `stats` record was
+converted to JSON and never read back, and in `Puzzle`, where the report
+pointed at a `custom` test that worked out the expected difficulty by
+repeating the rule it was meant to be checking — so it agreed with itself and
+left both of the module's difficulty bands untried. It is now asked of
+`Puzzle.custom` itself, over a fixture of eight words that form a single
+chain.
 
 The Dream web demos need two system libraries first:
 
@@ -79,23 +98,44 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 |---|---|---|
 | [`Search.Bfs`](src/search/bfs.mli) | **Complete.** `shortest_path`, `distances`, all four semirings, `Paths.summarize` | 56 |
 | [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
-| [`Puzzle`](src/puzzle.mli) | Types, `word_length`, `step_range`, JSON conversion | 11 |
-| [`Dictionary`](src/dictionary.mli) | Word set, wildcard-bucket index, `neighbors` | 11 |
-| [`Game`](src/game.mli) | **Complete**, but `hint` and `give_up` wait on the `Solver` stubs | 24 |
-| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages. Routes that generate or solve puzzles wait on the stubs | 19 |
-| Front end ([`static/`](static/)) | Home page and game page: guessing, undo, locked letter display, win screen, saving to `localStorage`. New game, hint and give up wait on the stubs | checked in a browser |
+| [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 43 |
+| [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty tables, `hardness`, `generate` for both modes, `custom` | 44 |
+| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, wildcard-bucket index, `neighbors`, familiarity weights | 11 |
+| [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 24 |
+| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 19 |
+| Front end ([`static/`](static/)) | Home page and game page: guessing, hints, undo, give up, locked letter display, saving to `localStorage` | checked in a browser |
 
-**171 tests, all passing.** Every commit in the history builds and passes its
+**247 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
+
+**The game is playable end to end.** `dune exec bin/server.exe` serves the
+home and game pages, and the routes that each half of the project was
+waiting on the other for now answer: `/api/new` generates at any difficulty
+in either mode, `/api/hint` walks the best ladder a word at a time,
+`/api/give-up` reveals a solution `Ladder.is_valid` accepts, `/api/solve`
+answers the design doc's `black` to `white` in its seven steps, and the
+score charges for the hints. Every endpoint in section 2.6 was checked with
+`curl`, the error cases included.
 
 ## Not working yet
 
-- All of `Solver` (stubs in `src/solver.ml` so `Game` builds), and
-  `Puzzle.hardness` / `generate` / `custom`, are stubs that raise. They are no
-  longer blocked — `Dictionary` landed — they are simply not written yet.
-- The solver page. The win and give-up screens are basic versions on the
-  game page.
-- Difficulty tuning, forgiveness, and locked-letter generation.
+Nothing in `src/` raises or waits on anything else any more: the last of the
+stubs went when `Puzzle` landed, and `Api` and the pages landed on top of
+them. What is left is tuning and polish.
+
+- **The difficulty weights are untuned.** `Puzzle.hardness` has the first
+  version of its four weights, and the familiarity tiers have theirs. The
+  shape is meant to last and the numbers are meant to move; that is the
+  Dec 14 play-testing job. It shows: an Easy puzzle generated while the
+  endpoints were being checked was `mib` to `con`, which is two real words
+  and no fun at all, so `common.txt` and the tiers need a pass together.
+- **The solver page** (section 2.4). `/api/solve` is finished and answers
+  it; nothing on the front end calls it yet. The win and give-up screens are
+  basic versions on the game page.
+- **`bin/solve.exe`** (section 2.5), the command line solver.
+- **Coverage on `Api` and `Game`**, which are the two modules under the
+  Dec 16 target of 90%.
+- Error message wording and styling.
 
 ## The general library: `src/search/`
 

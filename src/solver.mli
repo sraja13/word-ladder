@@ -66,4 +66,5 @@ val forgiveness :
 (** [forgiveness dict ~lock start target] is the average, over the words of
     {!best_ladder} except [target], of the share of a word's legal moves that
     bring the player one step closer to [target]. It is in (0, 1], higher is
-    easier, and [None] if no ladder exists. Needs one search from [target]. *)
+    easier, and [None] if no ladder exists, or if [start] is [target] already
+    and so there is nothing to average. Needs one search from [target]. *)
