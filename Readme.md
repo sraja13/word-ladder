@@ -377,6 +377,17 @@ wandering should be cheaper than being told the answer.
 five — plus usage counts and a 3,000-word common list used for puzzle start
 and target words. `data/generate.sh` regenerates them.
 
+## AI use
+
+We used AI assistance (Claude) for parts of the project:
+
+- `Api` and `bin/server.ml`
+- The front end in `static/`
+- Some of the tests, including the guess tests in `test/test_game.ml` and
+  `test/test_api.ml`
+
+We reviewed and tested all of this code and can explain how it works.
+
 ## How we handled the advisor's comments
 
 TODO: this section still needs writing, and needs the advisor's actual
