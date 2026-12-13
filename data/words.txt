@@ -412,7 +412,6 @@ amuse
 amyl
 amyls
 ana
-anal
 anas
 ancon
 and
@@ -614,10 +613,8 @@ asper
 aspic
 aspis
 asps
-ass
 assai
 assay
-asses
 asset
 aster
 astir
@@ -1141,7 +1138,6 @@ bisk
 bisks
 bison
 bit
-bitch
 bite
 biter
 bites
@@ -1311,8 +1307,6 @@ bonus
 bony
 bonze
 boo
-boob
-boobs
 booby
 booed
 boogy
@@ -1330,7 +1324,6 @@ boost
 boot
 booth
 boots
-booty
 booze
 boozy
 bop
@@ -1618,7 +1611,6 @@ busks
 buss
 bust
 busts
-busty
 busy
 but
 butch
@@ -1626,9 +1618,7 @@ bute
 buteo
 butle
 buts
-butt
 butte
-butts
 butty
 butut
 butyl
@@ -1956,7 +1946,6 @@ chimp
 chin
 china
 chine
-chink
 chino
 chins
 chip
@@ -2146,8 +2135,6 @@ cobs
 coca
 cocas
 cocci
-cock
-cocks
 cocky
 coco
 cocoa
@@ -2266,8 +2253,6 @@ cool
 cools
 cooly
 coomb
-coon
-coons
 coop
 coops
 coopt
@@ -2385,7 +2370,6 @@ cramp
 crams
 crane
 crank
-crap
 crape
 craps
 crash
@@ -2497,10 +2481,7 @@ culpa
 cult
 culti
 cults
-cum
 cumin
-cunt
-cunts
 cup
 cupel
 cupid
@@ -2600,7 +2581,6 @@ daffy
 daft
 dag
 dagga
-dago
 dagos
 dags
 dah
@@ -2623,7 +2603,6 @@ daman
 damar
 dame
 dames
-damn
 damns
 damp
 damps
@@ -2848,8 +2827,6 @@ diced
 dicer
 dices
 dicey
-dick
-dicks
 dicky
 dicot
 dicta
@@ -2876,7 +2853,6 @@ diked
 diker
 dikes
 dikey
-dildo
 dill
 dills
 dilly
@@ -3025,9 +3001,7 @@ dona
 donas
 done
 donee
-dong
 donga
-dongs
 donna
 donne
 donor
@@ -3312,9 +3286,7 @@ dyer
 dyers
 dyes
 dying
-dyke
 dyked
-dykes
 dykey
 dyne
 dynel
@@ -3673,11 +3645,9 @@ fados
 fads
 faena
 faery
-fag
 faggy
 fagin
 fagot
-fags
 fail
 fails
 fain
@@ -4249,8 +4219,6 @@ fub
 fubs
 fubsy
 fuci
-fuck
-fucks
 fucus
 fud
 fudge
@@ -4738,8 +4706,6 @@ gooey
 goof
 goofs
 goofy
-gook
-gooks
 gooky
 goon
 goons
@@ -4955,7 +4921,6 @@ gybed
 gybes
 gym
 gyms
-gyp
 gyps
 gypsy
 gyral
@@ -5149,7 +5114,6 @@ heath
 heats
 heave
 heavy
-hebe
 hebes
 heck
 hecks
@@ -5364,8 +5328,6 @@ homed
 homer
 homes
 homey
-homo
-homos
 homy
 hon
 honan
@@ -5413,7 +5375,6 @@ horas
 horde
 horn
 horns
-horny
 horse
 horst
 horsy
@@ -5834,10 +5795,7 @@ jets
 jetty
 jeu
 jeux
-jew
-jewed
 jewel
-jews
 jiao
 jib
 jibb
@@ -6159,8 +6117,6 @@ kier
 kiers
 kif
 kifs
-kike
-kikes
 kilim
 kill
 kills
@@ -6183,7 +6139,6 @@ kings
 kinin
 kink
 kinks
-kinky
 kino
 kinos
 kins
@@ -6974,7 +6929,6 @@ lye
 lyes
 lying
 lymph
-lynch
 lynx
 lyre
 lyres
@@ -7764,8 +7718,6 @@ naw
 nawab
 nay
 nays
-nazi
-nazis
 neap
 neaps
 near
@@ -7996,9 +7948,7 @@ nubby
 nubia
 nubs
 nucha
-nude
 nuder
-nudes
 nudge
 nudie
 nudzh
@@ -8252,7 +8202,6 @@ oread
 ores
 organ
 orgic
-orgy
 oribi
 oriel
 orle
@@ -8613,7 +8562,6 @@ pend
 pends
 penes
 pengo
-penis
 penna
 penne
 penni
@@ -8797,7 +8745,6 @@ pisco
 pish
 piso
 pisos
-piss
 piste
 pit
 pita
@@ -8975,8 +8922,6 @@ porgy
 pork
 porks
 porky
-porn
-porno
 porns
 porny
 port
@@ -9213,7 +9158,6 @@ puses
 push
 pushy
 puss
-pussy
 put
 puton
 puts
@@ -9274,7 +9218,6 @@ quay
 quays
 quean
 queen
-queer
 quell
 quern
 query
@@ -9399,8 +9342,6 @@ ranks
 rant
 rants
 rap
-rape
-raped
 raper
 rapes
 raphe
@@ -10339,7 +10280,6 @@ sexes
 sext
 sexto
 sexts
-sexy
 sha
 shack
 shad
@@ -10422,8 +10362,6 @@ shirk
 shirr
 shirt
 shist
-shit
-shits
 shiv
 shiva
 shive
@@ -10743,8 +10681,6 @@ slurb
 slurp
 slurs
 slush
-slut
-sluts
 sly
 slyer
 slyly
@@ -10991,7 +10927,6 @@ spale
 spall
 span
 spang
-spank
 spans
 spar
 spare
@@ -11005,7 +10940,6 @@ spats
 spawn
 spay
 spays
-spaz
 speak
 spean
 spear
@@ -11022,14 +10956,11 @@ spell
 spelt
 spend
 spent
-sperm
 spew
 spews
-spic
 spica
 spice
 spick
-spics
 spicy
 spied
 spiel
@@ -11099,7 +11030,6 @@ spy
 squab
 squad
 squat
-squaw
 squeg
 squib
 squid
@@ -11265,8 +11195,6 @@ subas
 suber
 subs
 such
-suck
-sucks
 sucre
 sudd
 sudds
@@ -11749,7 +11677,6 @@ thirl
 this
 tho
 thole
-thong
 thorn
 thoro
 thorp
@@ -11853,7 +11780,6 @@ tirls
 tiro
 tiros
 tis
-tit
 titan
 titer
 tithe
@@ -11861,7 +11787,6 @@ titi
 titis
 title
 titre
-tits
 titty
 tivy
 tizzy
@@ -12892,13 +12817,11 @@ weird
 weirs
 weka
 wekas
-welch
 weld
 welds
 well
 wells
 welly
-welsh
 welt
 welts
 wen
@@ -12985,7 +12908,6 @@ whoof
 whoop
 whop
 whops
-whore
 whorl
 whort
 whose
@@ -13096,7 +13018,6 @@ wodge
 woe
 woes
 woful
-wog
 wogs
 wok
 woke
@@ -13133,7 +13054,6 @@ woops
 woos
 woosh
 woozy
-wop
 wops
 word
 words

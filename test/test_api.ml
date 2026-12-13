@@ -173,6 +173,103 @@ let guess_tests =
       assert_json (`Int 100) (member "score" response) );
   ]
 
+(* Random games come from [env.common], which only has cold and warm, so a
+   Medium game is cold -> warm or warm -> cold. *)
+let new_game_tests =
+  [
+    (* A random Medium puzzle, Classic when no mode is given. *)
+    ( "new random" >:: fun _ ->
+      let response =
+        ok Api.New_game (`Assoc [ ("difficulty", `String "Medium") ])
+      in
+      assert_json (`String "Medium") (member "difficulty" response);
+      assert_json (`Int 4) (member "optimal_steps" response);
+      assert_json `Null (member "lock" response) );
+    (* There are no 5-letter common words to make a Hard puzzle from. *)
+    ( "new random fails" >:: fun _ ->
+      let request =
+        `Assoc [ ("difficulty", `String "Hard"); ("mode", `String "Classic") ]
+      in
+      assert_equal ~printer:Fun.id "couldn't make a puzzle, try again"
+        (error Api.New_game request) );
+    (* cold and warm share no letters, so no lock can work. *)
+    ( "new random locked fails" >:: fun _ ->
+      let request =
+        `Assoc
+          [
+            ("difficulty", `String "Medium"); ("mode", `String "Locked_letter");
+          ]
+      in
+      assert_equal ~printer:Fun.id "couldn't make a puzzle, try again"
+        (error Api.New_game request) );
+    (* A custom game. 4 steps counts as Easy. *)
+    ( "new custom" >:: fun _ ->
+      let request =
+        `Assoc
+          [
+            ("start", `String "Cold");
+            ("target", `String "warm");
+            ("lock_position", `Null);
+          ]
+      in
+      let response = ok Api.New_game request in
+      assert_json (`String "cold") (member "start" response);
+      assert_json (`String "Easy") (member "difficulty" response);
+      assert_json (words [ "cold" ]) (member "ladder" response) );
+    (* Puzzle.custom's errors are passed on. *)
+    ( "new custom lock not shared" >:: fun _ ->
+      let request =
+        `Assoc
+          [
+            ("start", `String "cold");
+            ("target", `String "warm");
+            ("lock_position", `Int 2);
+          ]
+      in
+      assert_equal ~printer:Fun.id "\"cold\" and \"warm\" don't share letter 2"
+        (error Api.New_game request) );
+  ]
+
+let hint_solve_tests =
+  [
+    (* A hint comes back with the word it added. *)
+    ( "hint" >:: fun _ ->
+      let request = `Assoc [ ("game", game_json [ "cold" ] in_progress) ] in
+      let response = ok Api.Hint request in
+      assert_json (`String "cord") (member "hint" response);
+      assert_json (words [ "cold"; "cord" ]) (member "ladder" response);
+      assert_json (`Int 1) (member "hints_used" response) );
+    (* A word with no neighbors can't reach the target. *)
+    ( "hint unreachable" >:: fun _ ->
+      let request =
+        `Assoc [ ("game", game_json [ "cold"; "zzzz" ] in_progress) ]
+      in
+      assert_equal ~printer:Fun.id
+        "No ladder from \"zzzz\" reaches \"warm\". Try undoing."
+        (error Api.Hint request) );
+    (* Solve gives the best ladder and its steps. *)
+    ( "solve" >:: fun _ ->
+      let request =
+        `Assoc [ ("start", `String "cold"); ("target", `String "warm") ]
+      in
+      let response = ok Api.Solve request in
+      assert_json (`Int 4) (member "steps" response);
+      assert_json (words won_ladder) (member "ladder" response) );
+    (* Solve with a lock: the first letter stays "c". *)
+    ( "solve locked" >:: fun _ ->
+      let request =
+        `Assoc
+          [
+            ("start", `String "cold");
+            ("target", `String "card");
+            ("lock_position", `Int 1);
+          ]
+      in
+      let response = ok Api.Solve request in
+      assert_json (words [ "cold"; "cord"; "card" ]) (member "ladder" response)
+    );
+  ]
+
 (* [finished] is a request with a won game. *)
 let error_tests =
   let finished = `Assoc [ ("game", game_json won_ladder won) ] in
@@ -234,4 +331,6 @@ let error_tests =
 
 let () =
   run_test_tt_main
-    ("api" >::: route_tests @ response_tests @ guess_tests @ error_tests)
+    ("api"
+    >::: route_tests @ response_tests @ guess_tests @ new_game_tests
+         @ hint_solve_tests @ error_tests)

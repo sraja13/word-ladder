@@ -134,6 +134,41 @@ let guess_tests =
   ]
 
 (* Finished games never reach the solver, so an empty dictionary is enough. *)
+(* With [dict], cold -> cord -> card -> ward -> warm is the only ladder. *)
+let in_progress_tests =
+  let unreachable = Dictionary.of_words [ "cold"; "warm" ] in
+  [
+    (* A hint plays the next word of the best ladder and counts it. *)
+    ( "hint" >:: fun _ ->
+      match Game.hint dict (Game.start puzzle) with
+      | None -> assert_failure "no hint"
+      | Some (game, word) ->
+          assert_equal ~printer:Fun.id "cord" word;
+          assert_equal ~printer:show_ladder [ "cold"; "cord" ]
+            (Game.ladder game);
+          assert_equal ~printer:string_of_int 1 (Game.hints_used game) );
+    (* A hint onto the target wins, and the hint still costs 15. *)
+    ( "hint wins" >:: fun _ ->
+      let game = play (Game.start puzzle) [ "cord"; "card"; "ward" ] in
+      match Game.hint dict game with
+      | None -> assert_failure "no hint"
+      | Some (game, _) ->
+          assert_equal ~printer:show_status Game.Won (Game.status game);
+          assert_equal ~printer:string_of_int 85 (Game.score game) );
+    (* No hint when the target can't be reached. *)
+    ( "hint unreachable" >:: fun _ ->
+      assert_equal None (Game.hint unreachable (Game.start puzzle)) );
+    (* Giving up shows the best ladder from the start word. *)
+    ( "give up" >:: fun _ ->
+      let game = Game.give_up dict (play (Game.start puzzle) [ "cord" ]) in
+      assert_equal ~printer:show_status (Game.Gave_up won_ladder)
+        (Game.status game) );
+    (* With no ladder, the solution is empty. *)
+    ( "give up unreachable" >:: fun _ ->
+      let game = Game.give_up unreachable (Game.start puzzle) in
+      assert_equal ~printer:show_status (Game.Gave_up []) (Game.status game) );
+  ]
+
 let finished_tests =
   let dict = Dictionary.of_words [] in
   [
@@ -196,5 +231,5 @@ let json_tests =
 let () =
   run_test_tt_main
     ("game"
-    >::: start_tests @ undo_tests @ guess_tests @ finished_tests @ score_tests
-         @ json_tests)
+    >::: start_tests @ undo_tests @ guess_tests @ in_progress_tests
+         @ finished_tests @ score_tests @ json_tests)

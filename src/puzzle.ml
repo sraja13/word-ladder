@@ -116,7 +116,7 @@ let generate ~full ~common difficulty mode rng =
   (* One start word: pick a lock if the mode calls for one, rate the targets
      it reaches, and give back the best candidate, or [None] to try another
      start. *)
-  let attempt start =
+  let attempt ~common_only start =
     let lock =
       match mode with
       | Classic -> None
@@ -175,6 +175,17 @@ let generate ~full ~common difficulty mode rng =
       | [], untouched -> untouched
       | biting, _ -> biting
     in
+    (* An easiest weight of 1.0 means some shortest ladder uses only common
+       words, so hints and solutions won't use odd words. This comes after
+       the lock preference so it never trades a biting lock for a dull one;
+       if nothing is left, the next start is tried. *)
+    let candidates =
+      if common_only then
+        List.filter
+          (fun (_, (s : Solver.stats)) -> s.easiest_weight >= 1.)
+          candidates
+      else candidates
+    in
     (* Only a few candidates get a `forgiveness` search. Shuffling first is
        what stops one start word from always yielding the same puzzle. *)
     let rated =
@@ -197,7 +208,7 @@ let generate ~full ~common difficulty mode rng =
     | Some (target, (s : Solver.stats), _) ->
         Some { start; target; difficulty; optimal_steps = s.distance; lock }
   in
-  let rec try_starts n =
+  let rec try_starts ~common_only n =
     if n <= 0 then None
     else
       match random_element rng starts with
@@ -205,11 +216,15 @@ let generate ~full ~common difficulty mode rng =
          tries would help. *)
       | None -> None
       | Some start -> (
-          match attempt start with
+          match attempt ~common_only start with
           | Some puzzle -> Some puzzle
-          | None -> try_starts (n - 1))
+          | None -> try_starts ~common_only (n - 1))
   in
-  try_starts max_starts
+  (* Look for a puzzle whose ladder uses only common words first. If none
+     turns up, any puzzle is better than none. *)
+  match try_starts ~common_only:true max_starts with
+  | Some puzzle -> Some puzzle
+  | None -> try_starts ~common_only:false max_starts
 
 (* ------------------------------------------------------------------ *)
 (* custom                                                             *)

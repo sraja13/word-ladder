@@ -21,6 +21,7 @@ dune build                   # build the library
 dune test                    # run every test suite
 dune exec example/maze/maze.exe   # the search library on a non-word graph
 dune exec bin/server.exe     # the game server, at http://localhost:8080
+dune exec bin/solve.exe -- cold warm   # the command line solver
 ```
 
 ### Coverage
@@ -44,12 +45,12 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
 ```
 100.00 %    75/75     src/search/bfs.ml
 100.00 %    59/59     src/dictionary.ml
- 99.38 %   159/160    src/puzzle.ml
+ 99.40 %   165/166    src/puzzle.ml
  98.99 %    98/99     src/solver.ml
  98.81 %    83/84     src/ladder.ml
- 80.43 %   111/138    src/api.ml
- 77.78 %    49/63     src/game.ml
- 93.51 %   634/678    Project coverage
+ 97.83 %   135/138    src/api.ml
+ 93.65 %    59/63     src/game.ml
+ 98.54 %   674/684    Project coverage
 ```
 
 The five modules the game's rules live in are within a point or two of full
@@ -66,11 +67,11 @@ the one line left apiece is one that cannot be reached:
   target reachable under the lock is missing from the distances without it.
   Reachable under a lock implies reachable without one, so it never is.
 
-`Api` at 80.43% and `Game` at 77.78% are the two modules still short of the
-Dec 16 target of 90%, and between them they are the whole of the gap. In
-`Game` it is `hint` and `give_up` on a game in progress; in `Api` it is
-mostly the error paths, which is the half of a request handler worth testing
-and the half a browser never exercises by accident.
+`Api` and `Game` are now above the Dec 16 target of 90% too. The tests added
+for them cover hints and giving up on a game in progress (including when the
+target can't be reached), new random and custom games, locks, and solving.
+What is left in `Api` is the error for `/api/solve` finding no ladder, which
+`Puzzle.custom` already rules out.
 
 Measuring this is worth doing rather than guessing at, twice over. `Ladder`
 sat at 56% until the run showed that the gap was not the rules at all but the
@@ -101,11 +102,12 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 43 |
 | [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty tables, `hardness`, `generate` for both modes, `custom` | 44 |
 | [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, wildcard-bucket index, `neighbors`, familiarity weights | 11 |
-| [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 24 |
-| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 19 |
+| [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 29 |
+| [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 28 |
+| [`bin/solve.ml`](bin/solve.ml) | **Complete.** The command line solver from section 2.5, with the same output as the design doc | checked by hand |
 | Front end ([`static/`](static/)) | Home page and game page: guessing, hints, undo, give up, locked letter display, saving to `localStorage` | checked in a browser |
 
-**247 tests, all passing.** Every commit in the history builds and passes its
+**261 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 **The game is playable end to end.** `dune exec bin/server.exe` serves the
@@ -126,15 +128,15 @@ them. What is left is tuning and polish.
 - **The difficulty weights are untuned.** `Puzzle.hardness` has the first
   version of its four weights, and the familiarity tiers have theirs. The
   shape is meant to last and the numbers are meant to move; that is the
-  Dec 14 play-testing job. It shows: an Easy puzzle generated while the
-  endpoints were being checked was `mib` to `con`, which is two real words
-  and no fun at all, so `common.txt` and the tiers need a pass together.
+  Dec 14 play-testing job.
+- **Hard locked puzzles sometimes use odd words.** The generator now looks
+  for a puzzle whose best ladder uses only common words, and falls back to
+  any puzzle if 40 start words don't give one. In 20 tries per level, every
+  Easy, Medium and Hard classic puzzle used only common words, but 9 of 20
+  Hard locked puzzles fell back, and they take about 0.6 s to make.
 - **The solver page** (section 2.4). `/api/solve` is finished and answers
   it; nothing on the front end calls it yet. The win and give-up screens are
   basic versions on the game page.
-- **`bin/solve.exe`** (section 2.5), the command line solver.
-- **Coverage on `Api` and `Game`**, which are the two modules under the
-  Dec 16 target of 90%.
 - Error message wording and styling.
 
 ## The general library: `src/search/`
@@ -373,18 +375,28 @@ wandering should be cheaper than being told the answer.
 
 ## Data
 
-`data/` holds 13,511 words — 972 of three letters, 3,903 of four and 8,636 of
+`data/` holds 13,431 words — 964 of three letters, 3,871 of four and 8,596 of
 five — plus usage counts and a 3,000-word common list used for puzzle start
 and target words. `data/generate.sh` regenerates them.
+
+Two hand-written lists keep odd words out of the game:
+
+- `offensive.txt`: slurs and sexual words. They are removed from every list,
+  so they are never puzzles, hints or solutions, and can't be guessed.
+- `uncommon.txt`: names and abbreviations that are only common online, like
+  `hong`, `mib` and `texas`. They can still be guessed, but they never count
+  as common, so puzzles and hints avoid them.
 
 ## AI use
 
 We used AI assistance (Claude) for parts of the project:
 
-- `Api` and `bin/server.ml`
+- `Api`, `bin/server.ml` and `bin/solve.ml`
 - The front end in `static/`
-- Some of the tests, including the guess tests in `test/test_game.ml` and
-  `test/test_api.ml`
+- The word filters (`data/offensive.txt`, `data/uncommon.txt`) and the
+  common-word preference in `Puzzle.generate`
+- Some of the tests, including the guess, hint, give up and new game tests in
+  `test/test_game.ml` and `test/test_api.ml`
 
 We reviewed and tested all of this code and can explain how it works.
 

@@ -4,3 +4,7 @@
  (libraries word_ladder dream lwt yojson)
  (preprocess
   (pps lwt_ppx)))
+
+(executable
+ (name solve)
+ (libraries word_ladder))

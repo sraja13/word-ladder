@@ -193,7 +193,7 @@ never breaks the rule.
 |  From [ black ]  to [ white ]  [ Solve ]                   |
 |                                                            |
 |  7 steps:                                                  |
-|  black → blank → blink → clink → chink → chine → whine     |
+|  black → blank → blink → clink → cline → chine → whine     |
 |        → white                                             |
 +------------------------------------------------------------+
 ```
@@ -277,7 +277,7 @@ the winning guess, `"status"` is `"won"` and `"score"` is the final score.
 
 ```json
 { "steps": 7,
-  "ladder": ["black", "blank", "blink", "clink", "chink", "chine", "whine", "white"] }
+  "ladder": ["black", "blank", "blink", "clink", "cline", "chine", "whine", "white"] }
 ```
 
 **Errors.** A malformed request or an illegal move gets status 400 and the
