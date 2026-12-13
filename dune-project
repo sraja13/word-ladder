@@ -11,6 +11,8 @@
 
 (maintainers "Kyle Li" "Sahana Raja")
 
+(license MIT)
+
 (package
  (name word_ladder)
  (synopsis "A word ladder game in OCaml")

@@ -141,7 +141,7 @@ when two words cannot be joined.
 ## Not working yet
 
 Everything in sections 2.1 to 2.6 of the design doc is built. What is left is
-one known rough edge and the licence.
+one known rough edge.
 
 - **Hard locked puzzles still use an odd word about a quarter of the time.**
   27 of 100, against every other level and mode at 0 of 100. Their ladders
@@ -150,8 +150,6 @@ one known rough edge and the licence.
   an all-common ladder first and settles by degrees rather than all at once,
   which is what brought this down from 43%; closing the rest means a longer
   common list, not a cleverer search.
-- **The opam package has no `licence` field**, which `opam install` warns
-  about. Choosing one is the authors' call, not a packaging detail.
 
 ### Tuning, Dec 13
 
