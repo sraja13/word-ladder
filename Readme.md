@@ -15,14 +15,26 @@ Built for OCaml 5.5.0 with dune 3.24.
 
 ## Building and running
 
+`Dream`, the web server library, needs two system libraries that opam cannot
+install for you. On macOS:
+
+```sh
+brew install gmp libev        # system libraries, not opam packages
+```
+
+On Debian or Ubuntu they are `libgmp-dev` and `libev-dev`. Everything else
+comes from opam:
+
 ```sh
 opam install . --deps-only --with-test   # install dependencies
 dune build                   # build the library
 dune test                    # run every test suite
-dune exec example/maze/maze.exe   # the search library on a non-word graph
 dune exec bin/server.exe     # the game server, at http://localhost:8080
 dune exec bin/solve.exe -- cold warm   # the command line solver
+dune exec example/maze/maze.exe   # the search library on a non-word graph
 ```
+
+Then open <http://localhost:8080> to play.
 
 ### Coverage
 
@@ -85,11 +97,11 @@ left both of the module's difficulty bands untried. It is now asked of
 `Puzzle.custom` itself, over a fixture of eight words that form a single
 chain.
 
-The Dream web demos need two system libraries first:
+The Dream demos in `demo/` are the ones written to prove the library worked
+on both laptops before the server was built. They need the same `gmp` and
+`libev` as the server:
 
 ```sh
-brew install gmp libev
-opam install dream lwt_ppx
 dune exec demo/dream/demo.exe     # then open http://localhost:8080
 ```
 
@@ -129,7 +141,7 @@ when two words cannot be joined.
 ## Not working yet
 
 Everything in sections 2.1 to 2.6 of the design doc is built. What is left is
-one known rough edge, one thing nobody can write yet, and the licence.
+one known rough edge and the licence.
 
 - **Hard locked puzzles still use an odd word about a quarter of the time.**
   27 of 100, against every other level and mode at 0 of 100. Their ladders
@@ -138,9 +150,6 @@ one known rough edge, one thing nobody can write yet, and the licence.
   an all-common ladder first and settles by degrees rather than all at once,
   which is what brought this down from 43%; closing the rest means a longer
   common list, not a cleverer search.
-- **"How we handled the advisor's comments"** below is still a `TODO`, and
-  needs the advisor's actual comments on the proposal to write against. It is
-  part of the 24% for module design.
 - **The opam package has no `licence` field**, which `opam install` warns
   about. Choosing one is the authors' call, not a packaging detail.
 
@@ -446,9 +455,3 @@ We used AI assistance (Claude) for parts of the project:
   `test/test_game.ml` and `test/test_api.ml`
 
 We reviewed and tested all of this code and can explain how it works.
-
-## How we handled the advisor's comments
-
-TODO: this section still needs writing, and needs the advisor's actual
-comments on the proposal to write it against. It is part of the 24% for
-module design.
