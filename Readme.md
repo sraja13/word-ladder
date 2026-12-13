@@ -458,10 +458,17 @@ Two hand-written lists keep odd words out of the game:
 
 We used AI assistance (Claude) for parts of the project:
 
+- Planning and writing the semiring-based path summaries in `Search.Bfs`:
+  the `SEMIRING` signature, the `Count`, `Sum_product`, `Max_product` and
+  `Product` instances, and the `Paths` functor that summarises every shortest
+  path in one search. We also used it to work out which laws the semirings
+  had to satisfy, and why, before writing the tests that check them.
+- Puzzle generation in `Puzzle.generate`: the hardness rating and its
+  weights, the familiarity passes, the common-word preference, and choosing
+  candidates by step count
 - `Api`, `bin/server.ml` and `bin/solve.ml`
 - The front end in `static/`
-- The word filters (`data/offensive.rot13`, `data/uncommon.txt`) and the
-  common-word preference in `Puzzle.generate`
+- The word filters (`data/offensive.rot13`, `data/uncommon.txt`)
 - Some of the tests, including the guess, hint, give up and new game tests in
   `test/test_game.ml` and `test/test_api.ml`
 
