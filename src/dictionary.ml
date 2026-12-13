@@ -89,8 +89,8 @@ let parse_count (line : string) : string * int =
 let load_frequencies (dict : t) (path : string) : t =
   read_lines path |> List.map parse_count |> with_frequencies dict
 
-(* The top 3,000 words are common and the next 4,000 are uncommon. *)
-let common_cutoff = 3000
+(* The top 5,000 words are common and the next 2,000 are uncommon. *)
+let common_cutoff = 5000
 let uncommon_cutoff = 7000
 
 (* 1.0 common, 0.4 uncommon, 0.1 rare. Weights ladders. *)

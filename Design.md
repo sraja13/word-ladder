@@ -482,7 +482,7 @@ committed to `data/`. Together they are under 1 MB.
   frequent words in Google's Web Trillion Word Corpus), filtered to the words
   in `words.txt`. It sets each word's familiarity weight. Words not in it
   count as rare.
-- `data/common.txt` is the roughly 3,000 words of `words.txt` with the
+- `data/common.txt` is the roughly 5,000 words of `words.txt` with the
   highest counts. Start and target words come from this list, so players
   aren't asked to reach obscure words.
 

@@ -143,13 +143,14 @@ when two words cannot be joined.
 Everything in sections 2.1 to 2.6 of the design doc is built. What is left is
 one known rough edge.
 
-- **Hard locked puzzles still use an odd word about a quarter of the time.**
-  27 of 100, against every other level and mode at 0 of 100. Their ladders
-  run to six and more steps on a graph a locked letter has thinned out, and
-  the common list cannot always cover one end to end. The generator asks for
-  an all-common ladder first and settles by degrees rather than all at once,
-  which is what brought this down from 43%; closing the rest means a longer
-  common list, not a cleverer search.
+- **Hard locked puzzles are the slowest to make.** Their median is about
+  100 ms, but the slowest of 100 took 581 ms, over the design doc's 200 ms
+  budget. The lock thins out the graph, so the generator sometimes tries many
+  start words before one has an all-common ladder.
+
+Hard locked puzzles used to use an odd word in 27 of 100 tries. Raising the
+common list from 3,000 to 5,000 words (see Data, below) fixed that: every
+level and mode is now at 0 of 100.
 
 ### Tuning, Dec 13
 
@@ -161,6 +162,13 @@ and timing every one:
 |---|---|---|---|
 | Easy, Medium, Hard classic; Easy, Medium locked | 0 / 100 | 3-87 ms | 177 ms |
 | Hard locked | 27 / 100 | 91 ms | 359 ms |
+
+After raising the common list to 5,000 words, the same measurement gave:
+
+| | odd ladders | median | slowest |
+|---|---|---|---|
+| Easy, Medium, Hard classic; Easy, Medium locked | 0 / 100 | 4-95 ms | 177 ms |
+| Hard locked | 0 / 100 | 102 ms | 581 ms |
 
 Before, Hard locked took **542 ms** at the median and 790 ms at worst, and
 43% of its ladders used an odd word. Three things did it, and only the first
@@ -430,14 +438,18 @@ wandering should be cheaper than being told the answer.
 
 ## Data
 
-`data/` holds 13,431 words — 964 of three letters, 3,871 of four and 8,596 of
-five — plus usage counts and a 3,000-word common list used for puzzle start
-and target words. `data/generate.sh` regenerates them.
+`data/` holds 13,405 words — 963 of three letters, 3,862 of four and 8,580 of
+five — plus usage counts and a 5,000-word common list used for puzzle start
+and target words. The common list is the 5,000 most used words, and those are
+also the words with familiarity 1.0. It was 3,000 words, but that was too few
+for Hard locked puzzles to find ladders made only of common words. `data/generate.sh` regenerates them.
 
 Two hand-written lists keep odd words out of the game:
 
-- `offensive.txt`: slurs and sexual words. They are removed from every list,
-  so they are never puzzles, hints or solutions, and can't be guessed.
+- `offensive.rot13`: slurs and sexual words, stored in ROT13 so they aren't
+  readable at a glance (`tr 'a-z' 'n-za-m' < data/offensive.rot13` decodes
+  it). They are removed from every list, so they are never puzzles, hints or
+  solutions, and can't be guessed.
 - `uncommon.txt`: names and abbreviations that are only common online, like
   `hong`, `mib` and `texas`. They can still be guessed, but they never count
   as common, so puzzles and hints avoid them.
@@ -448,7 +460,7 @@ We used AI assistance (Claude) for parts of the project:
 
 - `Api`, `bin/server.ml` and `bin/solve.ml`
 - The front end in `static/`
-- The word filters (`data/offensive.txt`, `data/uncommon.txt`) and the
+- The word filters (`data/offensive.rot13`, `data/uncommon.txt`) and the
   common-word preference in `Puzzle.generate`
 - Some of the tests, including the guess, hint, give up and new game tests in
   `test/test_game.ml` and `test/test_api.ml`

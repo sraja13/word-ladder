@@ -35,14 +35,12 @@ abler
 ables
 ably
 abmho
-abo
 abode
 abohm
 aboil
 aboma
 aboon
 abort
-abos
 about
 above
 abri
@@ -472,7 +470,6 @@ antra
 antre
 ants
 antsy
-anus
 anvil
 any
 aorta
@@ -571,7 +568,6 @@ array
 arris
 arrow
 ars
-arse
 arses
 arsis
 arson
@@ -1098,7 +1094,6 @@ billy
 bima
 bimah
 bimas
-bimbo
 bin
 binal
 bind
@@ -3462,7 +3457,6 @@ ender
 endow
 ends
 endue
-enema
 enemy
 eng
 engs
@@ -3676,7 +3670,6 @@ fanes
 fang
 fanga
 fangs
-fanny
 fano
 fanon
 fanos
@@ -3701,7 +3694,6 @@ farm
 farms
 faro
 faros
-fart
 farts
 fas
 fash
@@ -3751,8 +3743,6 @@ feast
 feat
 feats
 feaze
-fecal
-feces
 feck
 fecks
 fed
@@ -4922,7 +4912,6 @@ gybes
 gym
 gyms
 gyps
-gypsy
 gyral
 gyre
 gyred
@@ -5341,7 +5330,6 @@ hong
 hongs
 honk
 honks
-honky
 honor
 hons
 hooch
@@ -6137,8 +6125,6 @@ kines
 king
 kings
 kinin
-kink
-kinks
 kino
 kinos
 kins
@@ -6292,7 +6278,6 @@ kythe
 laari
 lab
 label
-labia
 labor
 labra
 labs
@@ -8695,7 +8680,6 @@ pilus
 pily
 pima
 pimas
-pimp
 pimps
 pin
 pina
@@ -8992,7 +8976,6 @@ prey
 preys
 prez
 price
-prick
 pricy
 pride
 pried
@@ -9066,7 +9049,6 @@ psst
 psych
 pub
 pubes
-pubic
 pubis
 pubs
 puce
@@ -9343,7 +9325,6 @@ rant
 rants
 rap
 raper
-rapes
 raphe
 rapid
 raps
@@ -10213,7 +10194,6 @@ sells
 sels
 selva
 seme
-semen
 semes
 semi
 semis
@@ -10287,7 +10267,6 @@ shade
 shads
 shady
 shaft
-shag
 shags
 shah
 shahs
@@ -10510,7 +10489,6 @@ sirup
 sis
 sisal
 sises
-sissy
 sit
 sitar
 site
@@ -10712,7 +10690,6 @@ smoky
 smolt
 smote
 smug
-smut
 smuts
 snack
 snafu
@@ -11787,7 +11764,6 @@ titi
 titis
 title
 titre
-titty
 tivy
 tizzy
 toad
@@ -12152,7 +12128,6 @@ twaes
 twain
 twang
 twas
-twat
 twats
 tweak
 twee
@@ -12943,7 +12918,6 @@ wiled
 wiles
 will
 wills
-willy
 wilt
 wilts
 wily
