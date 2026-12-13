@@ -780,6 +780,80 @@ let generate_tests =
             (Puzzle.generate ~full ~common:(Dictionary.of_words [ "cat" ])
                Puzzle.Easy mode (Random.State.make [| 1 |])))
         modes );
+    ( "generate: the ladder it offers is made of words the player knows"
+    >:: fun _ ->
+      (* What the familiarity passes are for. A hint and a given-up solution
+         both come from `best_ladder`, so a puzzle whose best ladder runs
+         through a word outside the common list shows the player that word and
+         calls it the answer. The passes ask for an all-common ladder first
+         and settle by degrees, so this is a promise about the usual case and
+         not about every case: locked five-letter ladders are long enough that
+         the common list cannot always cover one, which is why Hard locked is
+         the combination left out here and written up in the Readme instead. *)
+      let full, common = Lazy.force lists in
+      List.iter
+        (fun (difficulty, mode) ->
+          let odd =
+            List.filter
+              (fun seed ->
+                match
+                  Puzzle.generate ~full ~common difficulty mode
+                    (Random.State.make [| seed |])
+                with
+                | None -> false
+                | Some (p : Puzzle.t) -> (
+                    match
+                      Solver.best_ladder full ~lock:p.lock p.start p.target
+                    with
+                    | None -> false
+                    | Some ladder ->
+                        not (List.for_all (Dictionary.mem common) ladder)))
+              (List.init 12 (fun i -> i + 1))
+          in
+          assert_equal
+            ~msg:
+              (name difficulty ^ " " ^ mode_name mode
+             ^ ": seeds whose best ladder left the common list: "
+              ^ String.concat " " (List.map string_of_int odd))
+            ~printer:string_of_int 0 (List.length odd))
+        [
+          (Puzzle.Easy, Puzzle.Classic);
+          (Puzzle.Easy, Puzzle.Locked_letter);
+          (Puzzle.Medium, Puzzle.Classic);
+          (Puzzle.Medium, Puzzle.Locked_letter);
+          (Puzzle.Hard, Puzzle.Classic);
+        ] );
+    ( "generate: Hard does not sit at the bottom of its band" >:: fun _ ->
+      (* The generator spends its three forgiveness searches on candidates
+         whose step count is near what the level aims at -- 9 for Hard -- with
+         a step of slack so the level keeps some variety. What this guards is
+         the old behaviour underneath it: the step count used to be whatever
+         the filters left most of, which is the bottom of the band, because a
+         short ladder is likelier to be made of common words than a long one.
+         Over these twelve seeds Hard came out above 6 steps five times, and
+         before the aim was taken into account it was three; the assertion is
+         set at a third of the seeds, well under the five, since what would
+         count as a regression is Hard collapsing onto its floor again.
+
+         Easy and Medium need no such guard: their bands are 3-4 and 4-6, so
+         they cannot drift far, and pinning them to one step count each is the
+         failure to watch for there, which the slack is what prevents. *)
+      let full, common = Lazy.force lists in
+      let floor = fst (Puzzle.step_range Puzzle.Hard) in
+      let steps =
+        List.filter_map
+          (fun seed ->
+            Puzzle.generate ~full ~common Puzzle.Hard Puzzle.Classic
+              (Random.State.make [| seed |])
+            |> Option.map (fun (p : Puzzle.t) -> p.optimal_steps))
+          (List.init 12 (fun i -> i + 1))
+      in
+      let above = List.filter (fun s -> s > floor) steps in
+      assert_bool
+        (Printf.sprintf "only %d of %d above %d steps: %s"
+           (List.length above) (List.length steps) floor
+           (String.concat " " (List.map string_of_int steps)))
+        (List.length above * 3 >= List.length steps) );
     ( "generate: a common list with no word of the needed length gives None"
     >:: fun _ ->
       (* Easy wants three letters, so a list of four-letter words leaves it

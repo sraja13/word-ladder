@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Word Ladder solver</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <main>
+      <h1>Solver</h1>
+      <p>The shortest ladder between two words, made of the most familiar
+        words it can use.</p>
+
+      <!-- Same fields as the custom game on the home page, so the two forms
+           behave alike. The lock is optional and counts from 1. -->
+      <form id="solve" class="row">
+        <label>From <input id="start" required autocomplete="off" spellcheck="false"></label>
+        <label>To <input id="target" required autocomplete="off" spellcheck="false"></label>
+        <label>Lock letter <input id="lock" type="number" min="1" placeholder="none"></label>
+        <button>Solve</button>
+      </form>
+
+      <!-- The answer, or why there isn't one. -->
+      <section id="result" hidden></section>
+      <p id="message" class="error"></p>
+
+      <p><a class="button" href="/">Home</a></p>
+    </main>
+    <!-- common.js first: solver.js uses post(). -->
+    <script src="/common.js"></script>
+    <script src="/solver.js"></script>
+  </body>
+</html>

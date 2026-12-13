@@ -26,15 +26,26 @@ module Lookup = Map.Make (String)
 (* ------------------------------------------------------------------ *)
 
 (* The weights of the four parts of the rating. They sum to 1, so a rating is
-   in [0, 1] and the parts are directly comparable: scarcity of choice counts
-   most, then the step count and how punishing a wrong move is, then rarity.
-   These are the first version the design doc asks for, to be tuned on Dec 14
-   by playing generated puzzles; the shape of the rating is the part meant to
-   last, and the four numbers are the part meant to move. *)
-let step_weight = 0.25
+   in [0, 1] and the parts are directly comparable.
+
+   Tuned on Dec 13 against 50 generations a level and a mode. Rarity came down
+   from 0.2 to 0.1 because it is nearly always zero where it is read: a
+   candidate only survives the first familiarity pass if its best ladder is
+   all common words, which is an [easiest_weight] of 1.0 and so a rarity of 0.
+   It earns its keep on custom puzzles and on the fallback passes, not on the
+   puzzles the generator usually returns, and weighting it as though it
+   discriminated between them only flattened the three that do. The 0.1 went
+   to the step count and to forgiveness, and the visible effect is that a Hard
+   puzzle now comes out at 7 steps where it used to come out at 6.
+
+   Note that these ratings are not comparable across levels, by construction:
+   the step part measures where a puzzle falls in its own band, so a Hard
+   puzzle at 6 steps and an Easy one at 3 both score 0 on it. What makes Hard
+   harder than Easy is the band and the word length, not this number. *)
+let step_weight = 0.3
 let scarcity_weight = 0.3
-let rarity_weight = 0.2
-let forgiveness_weight = 0.25
+let rarity_weight = 0.1
+let forgiveness_weight = 0.3
 
 let clamp01 x = Float.max 0. (Float.min 1. x)
 
@@ -87,6 +98,26 @@ let hardness difficulty (stats : Solver.stats) ~forgiveness =
 let max_starts = 40
 let rated_candidates = 3
 
+(* The familiarity floors to ask for, in order, and how many start words each
+   gets: 1.0 is every word on the best ladder common, 0.4 admits one uncommon
+   word, 0.1 two, and 0. takes what there is. Asking by degrees is what a
+   locked five-letter puzzle needs -- its ladders are long, and one unfamiliar
+   word in nine is a far smaller fault than spending the whole budget asking
+   for perfection, failing, and then accepting anything.
+
+   Locked mode can afford to ask far more often, because a start that cannot
+   clear the floor costs it almost nothing: the locked search runs in under
+   2 ms on a graph the lock has thinned out, and the unlocked search that
+   costs twenty is skipped on exactly those starts. In classic mode every
+   start pays the full search whether it clears the floor or not, so the same
+   budget there turned a rare unlucky Hard puzzle into a second and a half.
+   The numbers below are where 60 generations a level and a mode put the
+   odd-word count as low as it would go without a worst case over the design
+   doc's 200 ms. *)
+let familiarity_passes = function
+  | Classic -> [ (1.0, 25); (0.4, 8); (0.1, 4); (0., 3) ]
+  | Locked_letter -> [ (1.0, 60); (0.4, 15); (0.1, 8); (0., 4) ]
+
 (* What the generator aims at on the [0, 1] hardness scale: Easy takes the
    easiest candidate it rated, Hard the hardest, Medium the most middling.
    Aiming at a point rather than clearing a threshold is what makes Medium
@@ -116,7 +147,7 @@ let generate ~full ~common difficulty mode rng =
   (* One start word: pick a lock if the mode calls for one, rate the targets
      it reaches, and give back the best candidate, or [None] to try another
      start. *)
-  let attempt ~common_only start =
+  let attempt ~familiarity_floor start =
     let lock =
       match mode with
       | Classic -> None
@@ -131,13 +162,17 @@ let generate ~full ~common difficulty mode rng =
     let stats = Solver.stats_from full ~lock start in
     (* The same search without the lock, for the comparison below. A map and
        not an assoc list: this is looked up once per candidate, and there are
-       thousands of candidates. Classic mode never builds it. *)
+       thousands of candidates. It is forced only from the [Locked_letter]
+       branch below, so classic mode never runs this search at all, and [lazy]
+       keeps locked mode from paying for it on a start whose locked search
+       turned up nothing to compare -- which is most of them, since the lock
+       is what makes candidates scarce. That search costs twenty times the
+       locked one, so skipping it is most of what makes a locked puzzle
+       quick. *)
     let unlocked =
-      match mode with
-      | Classic -> Lookup.empty
-      | Locked_letter ->
-          Solver.stats_from full ~lock:None start
-          |> List.to_seq |> Lookup.of_seq
+      lazy
+        (Solver.stats_from full ~lock:None start
+        |> List.to_seq |> Lookup.of_seq)
     in
     (* The point of locked letter mode is that the rule costs the player
        something. A target the lock pushes further away, or leaves fewer
@@ -148,7 +183,7 @@ let generate ~full ~common difficulty mode rng =
       match mode with
       | Classic -> true
       | Locked_letter -> (
-          match Lookup.find_opt target unlocked with
+          match Lookup.find_opt target (Lazy.force unlocked) with
           | None -> false
           | Some (plain : Solver.stats) ->
               s.distance > plain.distance || s.ladders < plain.ladders)
@@ -170,26 +205,73 @@ let generate ~full ~common difficulty mode rng =
        as a filter made the generator give up on about one Easy locked puzzle
        in twenty. Falling back to the targets the lock leaves alone yields a
        duller puzzle, which is still better than no puzzle. *)
-    let candidates =
-      match List.partition (fun (t, s) -> lock_bites t s) candidates with
-      | [], untouched -> untouched
-      | biting, _ -> biting
+    (* Nothing here clears the familiarity floor, so no arrangement of the
+       lock preference below could save this start: the preference only ever
+       narrows what follows. Checking first is what keeps the unlocked search
+       from being paid on a doomed start, and on a locked five-letter graph
+       that is most of them -- the locked search costs under 2 ms and the
+       unlocked one twenty, so the wasted twenty was the whole cost of
+       generating a Hard locked puzzle. The order of the two filters is
+       unchanged; only the starts that were going to fail either way leave
+       early. *)
+    let worth_comparing =
+      List.exists
+        (fun (_, (s : Solver.stats)) -> s.easiest_weight >= familiarity_floor)
+        candidates
     in
-    (* An easiest weight of 1.0 means some shortest ladder uses only common
-       words, so hints and solutions won't use odd words. This comes after
-       the lock preference so it never trades a biting lock for a dull one;
-       if nothing is left, the next start is tried. *)
     let candidates =
-      if common_only then
-        List.filter
-          (fun (_, (s : Solver.stats)) -> s.easiest_weight >= 1.)
-          candidates
-      else candidates
+      if not worth_comparing then []
+      else
+        match List.partition (fun (t, s) -> lock_bites t s) candidates with
+        | [], untouched -> untouched
+        | biting, _ -> biting
     in
-    (* Only a few candidates get a `forgiveness` search. Shuffling first is
-       what stops one start word from always yielding the same puzzle. *)
+    (* [easiest_weight] is the product of the familiarity of the words on the
+       best ladder, so 1.0 means every one of them is common and the player
+       will never be shown an odd word by a hint or a solution. That is what
+       to want, and on a locked five-letter graph it is often not on offer:
+       the pass system below asks for it first and then settles. This comes
+       after the lock preference so it never trades a biting lock for a dull
+       one; if nothing is left, the next start is tried. *)
+    let candidates =
+      List.filter
+        (fun (_, (s : Solver.stats)) -> s.easiest_weight >= familiarity_floor)
+        candidates
+    in
+    (* Which candidates are worth a `forgiveness` search, since only a few get
+       one. Shuffling first is what stops one start word from always yielding
+       the same puzzle; sorting the shuffle by step count then spends the
+       three searches near the step count this level is aiming at, and leaves
+       the shuffle to break ties, since OCaml's sort is stable.
+
+       Without this the step count is not really chosen at all: it is whatever
+       the filters happen to leave most of, which is the bottom of the band,
+       because short ladders are likelier to be all-common than long ones. A
+       Hard puzzle came out at 6 steps far more often than at 9, and its
+       rating came out below a Medium one's. The step count is the one measure
+       already known for every candidate, so it costs nothing to choose on. *)
+    let step_aim =
+      float_of_int low +. (aim *. float_of_int (high - low))
+    in
+    let toward_aim (_, (s : Solver.stats)) =
+      Float.abs (float_of_int s.distance -. step_aim)
+    in
+    (* Nearest the aim, and anything within one step of nearest. Sorting
+       strictly by the aim and taking the first three pins a level to a single
+       step count -- every Easy puzzle 3 steps, every Medium one 5 -- because
+       the nearest candidates are always there to be found. A step of slack
+       keeps the pull toward the aim and gives back the variety: what it
+       excludes is the bottom of the band, which is what used to be chosen by
+       default. *)
     let rated =
-      take rated_candidates (shuffle rng candidates)
+      let shuffled = shuffle rng candidates in
+      let nearest =
+        List.fold_left
+          (fun best c -> Float.min best (toward_aim c))
+          infinity shuffled
+      in
+      List.filter (fun c -> toward_aim c <= nearest +. 1.) shuffled
+      |> take rated_candidates
       |> List.map (fun (target, s) ->
              let forgiveness = Solver.forgiveness full ~lock start target in
              (target, s, hardness difficulty s ~forgiveness))
@@ -208,7 +290,7 @@ let generate ~full ~common difficulty mode rng =
     | Some (target, (s : Solver.stats), _) ->
         Some { start; target; difficulty; optimal_steps = s.distance; lock }
   in
-  let rec try_starts ~common_only n =
+  let rec try_starts ~familiarity_floor n =
     if n <= 0 then None
     else
       match random_element rng starts with
@@ -216,15 +298,29 @@ let generate ~full ~common difficulty mode rng =
          tries would help. *)
       | None -> None
       | Some start -> (
-          match attempt ~common_only start with
+          match attempt ~familiarity_floor start with
           | Some puzzle -> Some puzzle
-          | None -> try_starts ~common_only (n - 1))
+          | None -> try_starts ~familiarity_floor (n - 1))
   in
-  (* Look for a puzzle whose ladder uses only common words first. If none
-     turns up, any puzzle is better than none. *)
-  match try_starts ~common_only:true max_starts with
-  | Some puzzle -> Some puzzle
-  | None -> try_starts ~common_only:false max_starts
+  (* Ask for an all-common ladder first and settle by degrees, rather than
+     once: 1.0 is every word common, 0.4 admits a single uncommon word, and 0.
+     takes whatever there is. The middle tier is what a locked five-letter
+     puzzle usually needs -- its ladders are long, and one unfamiliar word in
+     nine is a far smaller fault than the alternative, which was to spend the
+     whole budget asking for perfection, fail, and then accept anything.
+
+     Each tier gets its own share of the tries rather than the whole budget,
+     so settling is quick when it is going to happen at all. The total is a
+     little over one pass of the old budget, and the time it costs when the
+     first tier does succeed is unchanged. *)
+  let rec passes = function
+    | [] -> None
+    | (floor, tries) :: rest -> (
+        match try_starts ~familiarity_floor:floor tries with
+        | Some puzzle -> Some puzzle
+        | None -> passes rest)
+  in
+  passes (familiarity_passes mode)
 
 (* ------------------------------------------------------------------ *)
 (* custom                                                             *)

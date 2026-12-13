@@ -7,8 +7,10 @@ const message = document.getElementById("message");
 async function startGame(request) {
   message.textContent = "";
   try {
-    // The game page reads the saved game, so save before going there.
+    // The game page reads the saved game, so save before going there. The
+    // request goes with it, for Play again on the win screen.
     saveGame(await post("/api/new", request));
+    saveRequest(request);
     location.href = "/game.html";
   } catch (error) {
     message.textContent = error.message;

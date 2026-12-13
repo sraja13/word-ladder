@@ -45,17 +45,17 @@ bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
 ```
 100.00 %    75/75     src/search/bfs.ml
 100.00 %    59/59     src/dictionary.ml
- 99.40 %   165/166    src/puzzle.ml
+ 99.45 %   181/182    src/puzzle.ml
  98.99 %    98/99     src/solver.ml
  98.81 %    83/84     src/ladder.ml
  97.83 %   135/138    src/api.ml
  93.65 %    59/63     src/game.ml
- 98.54 %   674/684    Project coverage
+ 98.57 %   690/700    Project coverage
 ```
 
-The five modules the game's rules live in are within a point or two of full
-coverage. `Search.Bfs` and `Dictionary` are complete, and in the other three
-the one line left apiece is one that cannot be reached:
+Every module is now above the Dec 16 target of 90%. `Search.Bfs` and
+`Dictionary` are complete, and in three more the one line left apiece is one
+that cannot be reached:
 
 - `ladder.ml` — the `invalid_arg` guard on an empty ladder, which
   `check_step`'s own documented precondition forbids reaching.
@@ -67,11 +67,11 @@ the one line left apiece is one that cannot be reached:
   target reachable under the lock is missing from the distances without it.
   Reachable under a lock implies reachable without one, so it never is.
 
-`Api` and `Game` are now above the Dec 16 target of 90% too. The tests added
-for them cover hints and giving up on a game in progress (including when the
-target can't be reached), new random and custom games, locks, and solving.
-What is left in `Api` is the error for `/api/solve` finding no ladder, which
-`Puzzle.custom` already rules out.
+`Api` and `Game` carry the rest of the gap, and it is small: the tests cover
+hints and giving up on a game in progress (including when the target can't be
+reached), new random and custom games, locks, and solving. What is left in
+`Api` is the error for `/api/solve` finding no ladder, which `Puzzle.custom`
+already rules out before it can happen.
 
 Measuring this is worth doing rather than guessing at, twice over. `Ladder`
 sat at 56% until the run showed that the gap was not the rules at all but the
@@ -105,9 +105,9 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 29 |
 | [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 28 |
 | [`bin/solve.ml`](bin/solve.ml) | **Complete.** The command line solver from section 2.5, with the same output as the design doc | checked by hand |
-| Front end ([`static/`](static/)) | Home page and game page: guessing, hints, undo, give up, locked letter display, saving to `localStorage` | checked in a browser |
+| Front end ([`static/`](static/)) | Home, game and solver pages: guessing, hints, undo, give up, locked letter display, the win and give-up screens, saving to `localStorage` | checked in a browser |
 
-**261 tests, all passing.** Every commit in the history builds and passes its
+**263 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 **The game is playable end to end.** `dune exec bin/server.exe` serves the
@@ -119,25 +119,72 @@ answers the design doc's `black` to `white` in its seven steps, and the
 score charges for the hints. Every endpoint in section 2.6 was checked with
 `curl`, the error cases included.
 
+Every page has been played through in a browser, most recently a Hard locked
+puzzle solved by hints alone: `shiny → shine → shire → share → shark → shack
+→ shock`, the locked `h` boxed in every word and the score bottoming out at
+the minimum 10 for using six of them. The solver page answers the design
+doc's own example, `black` to `white` in seven steps, and says so plainly
+when two words cannot be joined.
+
 ## Not working yet
 
-Nothing in `src/` raises or waits on anything else any more: the last of the
-stubs went when `Puzzle` landed, and `Api` and the pages landed on top of
-them. What is left is tuning and polish.
+Everything in sections 2.1 to 2.6 of the design doc is built. What is left is
+one known rough edge, one thing nobody can write yet, and the licence.
 
-- **The difficulty weights are untuned.** `Puzzle.hardness` has the first
-  version of its four weights, and the familiarity tiers have theirs. The
-  shape is meant to last and the numbers are meant to move; that is the
-  Dec 14 play-testing job.
-- **Hard locked puzzles sometimes use odd words.** The generator now looks
-  for a puzzle whose best ladder uses only common words, and falls back to
-  any puzzle if 40 start words don't give one. In 20 tries per level, every
-  Easy, Medium and Hard classic puzzle used only common words, but 9 of 20
-  Hard locked puzzles fell back, and they take about 0.6 s to make.
-- **The solver page** (section 2.4). `/api/solve` is finished and answers
-  it; nothing on the front end calls it yet. The win and give-up screens are
-  basic versions on the game page.
-- Error message wording and styling.
+- **Hard locked puzzles still use an odd word about a quarter of the time.**
+  27 of 100, against every other level and mode at 0 of 100. Their ladders
+  run to six and more steps on a graph a locked letter has thinned out, and
+  the common list cannot always cover one end to end. The generator asks for
+  an all-common ladder first and settles by degrees rather than all at once,
+  which is what brought this down from 43%; closing the rest means a longer
+  common list, not a cleverer search.
+- **"How we handled the advisor's comments"** below is still a `TODO`, and
+  needs the advisor's actual comments on the proposal to write against. It is
+  part of the 24% for module design.
+- **The opam package has no `licence` field**, which `opam install` warns
+  about. Choosing one is the authors' call, not a packaging detail.
+
+### Tuning, Dec 13
+
+The weights and the generator were tuned against 100 generations for each
+level and mode, counting the puzzles whose best ladder left the common list
+and timing every one:
+
+| | odd ladders | median | slowest |
+|---|---|---|---|
+| Easy, Medium, Hard classic; Easy, Medium locked | 0 / 100 | 3-87 ms | 177 ms |
+| Hard locked | 27 / 100 | 91 ms | 359 ms |
+
+Before, Hard locked took **542 ms** at the median and 790 ms at worst, and
+43% of its ladders used an odd word. Three things did it, and only the first
+is about the weights:
+
+**The rating's four weights moved to 0.3 / 0.3 / 0.1 / 0.3.** Rarity came
+down because it is nearly always zero where it is read: a candidate only
+survives the first familiarity pass if its best ladder is all common words,
+which is a rarity of exactly 0. Weighting it as though it told puzzles apart
+only flattened the three measures that do. A Hard puzzle now reaches above
+the bottom of its band more often than it used to.
+
+**The step count is chosen, not left to chance.** The three forgiveness
+searches now go to candidates whose length is near what the level aims at,
+with a step of slack. Before, the step count was whatever the filters left
+most of — and that is the bottom of the band, because a short ladder is
+likelier to be made of common words than a long one. Sorting strictly by the
+aim turned out to be worse than not sorting at all: it pinned every Easy
+puzzle to 3 steps and every Medium one to 5. The slack is what keeps the
+variety.
+
+**The expensive search is skipped on starts that cannot win.** This is where
+the 542 ms went. Locked mode runs two searches per start: a locked one, under
+2 ms on a graph the lock has thinned, and an unlocked one costing twenty,
+used only to check that the lock makes the puzzle harder. The second was
+being run on every start, including the great majority that had already
+failed the familiarity floor and could not have produced a puzzle whatever it
+said. Checking the floor first leaves those starts at 2 ms instead of 22, and
+it is what pays for asking the floor far more times before settling.
+
+Timings are from one laptop and are meant as proportions, not promises.
 
 ## The general library: `src/search/`
 

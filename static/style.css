@@ -97,10 +97,56 @@ input[type="number"] {
   color: #b00020;
 }
 
-/* The win or give-up summary. */
+/* The win or give-up summary, and the solver's answer. */
 #result {
   padding: 16px;
   border: 1px solid #ccc;
   border-radius: 8px;
   background: white;
+}
+
+/* The solver's ladder: words in a row with arrows between them, wrapping on
+   narrow screens. The game page stacks its ladder instead, one word a line. */
+.solution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 1.3em;
+}
+
+.solution .arrow {
+  color: #666;
+}
+
+/* "7 steps:" above the ladder. */
+.steps {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+/* "Your ladder:" and "A best ladder:" on the win and give-up screens. */
+.ladder-label {
+  margin: 12px 0 4px;
+  color: #666;
+}
+
+/* Steps, best possible and hints, side by side under the winning ladder. */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 16px 0 8px;
+  color: #666;
+}
+
+.stats strong {
+  color: #222;
+  font-size: 1.2em;
+}
+
+.score {
+  margin: 0 0 4px;
+  font-size: 1.2em;
+  font-weight: 600;
 }

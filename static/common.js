@@ -3,6 +3,12 @@
 // Where the game is kept in localStorage.
 const SAVE_KEY = "word-ladder-game";
 
+// And the /api/new request that started it, so the win and give-up screens
+// can offer Play again. The reply says what the puzzle is but not how it was
+// asked for: a generated puzzle and a custom one with the same words give the
+// same reply, and only the request says which to send again.
+const REQUEST_KEY = "word-ladder-request";
+
 // Sends [body] to the server. Returns its reply, or throws its error message.
 async function post(path, body) {
   const response = await fetch(path, {
@@ -31,6 +37,21 @@ function saveGame(reply) {
 function loadGame() {
   try {
     return JSON.parse(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+// Saved once, when the game starts, and not touched by later moves.
+function saveRequest(request) {
+  localStorage.setItem(REQUEST_KEY, JSON.stringify(request));
+}
+
+// The request that started the saved game, or null. A game saved before this
+// was added has none, so every caller has to cope without one.
+function loadRequest() {
+  try {
+    return JSON.parse(localStorage.getItem(REQUEST_KEY));
   } catch {
     return null;
   }

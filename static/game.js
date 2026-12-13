@@ -36,6 +36,69 @@ function addLine(parent, text) {
   parent.appendChild(line);
 }
 
+// A labelled ladder, as a row of letter boxes with arrows between them: the
+// same drawing the solver page uses, so a revealed solution reads like one.
+// The player's own ladder is compared word to word, which is what highlights
+// the letter each step changed.
+function addLadder(parent, label, words) {
+  const line = document.createElement("p");
+  line.className = "ladder-label";
+  line.textContent = label;
+  parent.appendChild(line);
+
+  const row = document.createElement("div");
+  row.className = "solution";
+  words.forEach((word, i) => {
+    if (i > 0) {
+      const arrow = document.createElement("span");
+      arrow.className = "arrow";
+      arrow.textContent = "→";
+      row.appendChild(arrow);
+    }
+    row.appendChild(wordElement(word, words[i - 1]));
+  });
+  parent.appendChild(row);
+}
+
+// A row of buttons closing the summary: Play again, which repeats the request
+// that started this game, and Home. A game saved before requests were kept has
+// none, and then Home is the only way on.
+function addEndButtons(parent) {
+  const row = document.createElement("div");
+  row.className = "row";
+
+  const request = loadRequest();
+  if (request) {
+    const again = document.createElement("button");
+    again.textContent = "Play again";
+    again.addEventListener("click", async () => {
+      again.disabled = true; // one puzzle per click, however slow it is
+      message.textContent = "";
+      message.className = "";
+      try {
+        // Straight back into a new game: same difficulty and mode, or the same
+        // words again for a custom puzzle.
+        state = await post("/api/new", request);
+        saveGame(state);
+        render();
+      } catch (error) {
+        message.textContent = error.message;
+        message.className = "error";
+        again.disabled = false;
+      }
+    });
+    row.appendChild(again);
+  }
+
+  const home = document.createElement("a");
+  home.className = "button";
+  home.href = "/";
+  home.textContent = "Home";
+  row.appendChild(home);
+
+  parent.appendChild(row);
+}
+
 // The win or give-up summary.
 function showResult() {
   const result = document.getElementById("result");
@@ -44,30 +107,41 @@ function showResult() {
   result.appendChild(heading);
   if (state.status === "won") {
     heading.textContent = "You solved it!";
-    addLine(result, state.ladder.join(" → "));
-    addLine(
-      result,
-      `Your steps: ${state.ladder.length - 1}   ` +
-        `Best possible: ${state.optimal_steps}   Hints: ${state.hints_used}`,
-    );
-    addLine(result, `Score: ${state.score} / 100`);
+    addLadder(result, "Your ladder:", state.ladder);
+
+    // Steps against the best possible, which is what the score is measured
+    // from: a 4-step win on a 4-step puzzle is worth the same as a 9-step win
+    // on a 9-step one.
+    const stats = document.createElement("p");
+    stats.className = "stats";
+    [
+      [`${state.ladder.length - 1}`, "Your steps"],
+      [`${state.optimal_steps}`, "Best possible"],
+      [`${state.hints_used}`, state.hints_used === 1 ? "Hint" : "Hints"],
+    ].forEach(([value, label]) => {
+      const item = document.createElement("span");
+      const number = document.createElement("strong");
+      number.textContent = value;
+      item.appendChild(number);
+      item.appendChild(document.createTextNode(` ${label}`));
+      stats.appendChild(item);
+    });
+    result.appendChild(stats);
+
+    const score = document.createElement("p");
+    score.className = "score";
+    score.textContent = `Score: ${state.score} / 100`;
+    result.appendChild(score);
   } else {
-    // Gave up. The solution is empty if the words aren't connected.
+    // Gave up. The solution is empty if the words aren't connected, which a
+    // custom puzzle can only be when the lock is what separates them.
     heading.textContent = "Here's a solution";
-    addLine(result, `Your ladder: ${state.ladder.join(" → ")}`);
+    addLadder(result, "Your ladder:", state.ladder);
     const solution = state.solution || [];
-    addLine(
-      result,
-      solution.length > 0
-        ? `A best ladder: ${solution.join(" → ")}`
-        : "No ladder connects these words.",
-    );
+    if (solution.length > 0) addLadder(result, "A best ladder:", solution);
+    else addLine(result, "No ladder connects these words.");
   }
-  const home = document.createElement("a");
-  home.className = "button";
-  home.href = "/";
-  home.textContent = "New game";
-  result.appendChild(home);
+  addEndButtons(result);
 }
 
 // Redraws the whole page from [state].
