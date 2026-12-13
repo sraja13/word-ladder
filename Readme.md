@@ -366,7 +366,7 @@ union. From `data/words.txt`:
 | `col_` | cola **cold** cole cols colt coly |
 
 Union, minus `cold` itself: **15 neighbours from 4 map lookups**, instead of
-3,903 string comparisons against every four-letter word.
+3,871 string comparisons against every four-letter word.
 
 Three things make this work:
 
