@@ -111,15 +111,15 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 |---|---|---|
 | [`Search.Bfs`](src/search/bfs.mli) | **Complete.** `shortest_path`, `distances`, all four semirings, `Paths.summarize` | 56 |
 | [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
-| [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 43 |
+| [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 50, 7 of them QCheck |
 | [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty tables, `hardness`, `generate` for both modes, `custom` | 44 |
-| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, wildcard-bucket index, `neighbors`, familiarity weights | 11 |
+| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, wildcard-bucket index, `neighbors`, familiarity weights | 11, 1 of them QCheck |
 | [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 29 |
 | [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 28 |
 | [`bin/solve.ml`](bin/solve.ml) | **Complete.** The command line solver from section 2.5, with the same output as the design doc | checked by hand |
 | Front end ([`static/`](static/)) | Home, game and solver pages: guessing, hints, undo, give up, locked letter display, the win and give-up screens, saving to `localStorage` | checked in a browser |
 
-**263 tests, all passing.** Every commit in the history builds and passes its
+**270 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 **The game is playable end to end.** `dune exec bin/server.exe` serves the
@@ -317,8 +317,9 @@ purpose:
 constructor would make invalid ladders unrepresentable, but it would force
 conversions at every boundary — including JSON, where a ladder is just an
 array of strings. We validate at the boundary instead: `check_step` runs on
-every guess, and a QCheck test asserts that every ladder the solver returns is
-valid.
+every guess, and QCheck tests assert that every ladder the solver returns is
+one `Ladder.is_valid` accepts, starts at the start word, ends at the target,
+and keeps the locked letter where it was.
 
 **`Puzzle.custom` returns `(t, string) result`** — a prose error, where
 everywhere else errors are structured data. It is the one inconsistency we

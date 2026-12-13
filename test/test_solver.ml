@@ -538,10 +538,130 @@ let json_tests =
     );
   ]
 
+(* ------------------------------------------------------------------ *)
+(* Properties                                                         *)
+(* ------------------------------------------------------------------ *)
+
+(* The fixture above is one graph, worked out by hand, which is what makes its
+   expected answers checkable by eye. These say what should hold of every
+   graph, on dictionaries small enough that ladders between the words actually
+   exist: three letters to choose from and words of two to four letters, so
+   the graph is dense and most pairs are connected.
+
+   The property the design doc asks for is the first one. A ladder is an
+   unprotected [string list] -- nothing in the type stops ["cold"; "zebra"]
+   being passed around -- and this is what stands in for the type that would
+   have ruled it out: whatever the solver returns, `Ladder.is_valid` accepts. *)
+
+let gen_dictionary =
+  let open QCheck2.Gen in
+  (* One length per case: words of different lengths are never neighbors, so
+     mixing them would only pad the dictionary with unreachable words. *)
+  let* length = int_range 2 4 in
+  let word = string_size ~gen:(char_range 'a' 'c') (pure length) in
+  (* Enough words that a ladder usually exists, few enough to stay quick. *)
+  let+ words = list_size (int_range 2 25) word in
+  List.sort_uniq String.compare words
+
+(* A dictionary, two of its own words, and a lock that half the cases use. The
+   words come from the list so they are in the dictionary: the solver can
+   search from a word that is not, but `Ladder.is_valid` would then reject the
+   start, and the property would be failing for a reason it is not about. *)
+let gen_case =
+  let open QCheck2.Gen in
+  let* words = gen_dictionary in
+  let any = oneof_list words in
+  let* start = any and* target = any in
+  let length = String.length start in
+  let* locked = bool in
+  let+ position = int_range 0 (length - 1) in
+  let lock =
+    if locked then Some { Ladder.position; letter = start.[position] } else None
+  in
+  (words, start, target, lock)
+
+let print_case (words, start, target, lock) =
+  Printf.sprintf "dict=%s start=%s target=%s lock=%s" (show_words words)
+    (quote start) (quote target)
+    (match lock with
+    | None -> "none"
+    | Some { Ladder.position; letter } ->
+        Printf.sprintf "%d=%c" position letter)
+
+let for_each_case name property =
+  QCheck_ounit.to_ounit2_test
+    (QCheck2.Test.make ~name ~print:print_case ~count:300 gen_case property)
+
+(* [start] is in the dictionary by construction, so the one way a returned
+   ladder can fail is the solver's own doing. *)
+let property_tests =
+  [
+    for_each_case "every ladder shortest_ladder returns is a valid ladder"
+      (fun (words, start, target, lock) ->
+        let dict = Dictionary.of_words words in
+        match Solver.shortest_ladder dict ~lock start target with
+        | None -> true
+        | Some ladder ->
+            Ladder.is_valid dict ~lock ladder
+            && List.hd ladder = start
+            && List.nth ladder (List.length ladder - 1) = target);
+    for_each_case "every ladder best_ladder returns is a valid ladder"
+      (fun (words, start, target, lock) ->
+        let dict = Dictionary.of_words words in
+        match Solver.best_ladder dict ~lock start target with
+        | None -> true
+        | Some ladder ->
+            Ladder.is_valid dict ~lock ladder
+            && List.hd ladder = start
+            && List.nth ladder (List.length ladder - 1) = target);
+    for_each_case "a ladder has one more word than the distance in steps"
+      (fun (words, start, target, lock) ->
+        let dict = Dictionary.of_words words in
+        match
+          ( Solver.shortest_ladder dict ~lock start target,
+            Solver.distance dict ~lock start target )
+        with
+        | None, None -> true
+        | Some ladder, Some distance -> List.length ladder = distance + 1
+        (* One saying there is a ladder and the other that there is none would
+           be the two searches disagreeing with each other. *)
+        | _ -> false);
+    for_each_case "best_ladder is no longer than a shortest one"
+      (fun (words, start, target, lock) ->
+        let dict = Dictionary.of_words words in
+        match
+          ( Solver.best_ladder dict ~lock start target,
+            Solver.shortest_ladder dict ~lock start target )
+        with
+        (* Best means the most familiar words among the shortest ladders, so
+           it is shortest too, and the two agree on whether one exists. *)
+        | Some best, Some shortest -> List.length best = List.length shortest
+        | None, None -> true
+        | _ -> false);
+    for_each_case "distances_from agrees with distance, word by word"
+      (fun (words, start, _, lock) ->
+        let dict = Dictionary.of_words words in
+        Solver.distances_from dict ~lock start
+        |> List.for_all (fun (word, distance) ->
+               Solver.distance dict ~lock start word = Some distance));
+    for_each_case "distances_from lists the reachable words, nearest first"
+      (fun (words, start, _, lock) ->
+        let dict = Dictionary.of_words words in
+        let distances = List.map snd (Solver.distances_from dict ~lock start) in
+        List.sort compare distances = distances);
+    for_each_case "a locked ladder never moves the locked letter"
+      (fun (words, start, target, lock) ->
+        let dict = Dictionary.of_words words in
+        match (lock, Solver.best_ladder dict ~lock start target) with
+        | Some { Ladder.position; letter }, Some ladder ->
+            List.for_all (fun word -> word.[position] = letter) ladder
+        | _ -> true);
+  ]
+
 let suite =
   "Solver"
   >::: fixture_tests @ neighbors_tests @ shortest_ladder_tests @ distance_tests
        @ distances_from_tests @ stats_from_tests @ best_ladder_tests
-       @ forgiveness_tests @ json_tests
+       @ forgiveness_tests @ json_tests @ property_tests
 
 let () = run_test_tt_main suite
