@@ -59,6 +59,7 @@ let hardness difficulty (stats : Solver.stats) ~forgiveness =
      puzzle at the top of its band rates as the hard end of its own level. No
      band has [low = high], so the division is safe. A custom puzzle can sit
      outside every band, which is what the clamp is for. *)
+  (* Steps: (distance - low) / (high - low). cold->warm (4 - 4) / 2 = 0 *)
   let steps =
     clamp01 (float_of_int (stats.distance - low) /. float_of_int (high - low))
   in
@@ -68,12 +69,16 @@ let hardness difficulty (stats : Solver.stats) ~forgiveness =
      away steeply at first and then slowly, which is the right shape here --
      the difference between one ladder and two matters far more than the
      difference between nine and ten. *)
+  (* Scarcity: 1 / (1 + weighted_ladders). cold->warm 1 / 4.9 = 0.20 *)
   let scarcity = clamp01 (1. /. (1. +. stats.weighted_ladders)) in
   (* If even the best shortest ladder needs a rare word, the puzzle is hard
      however much choice it offers. [easiest_weight] is already in (0, 1]. *)
+  (* Rarity: 1 - easiest_weight. cold->warm 1 - 1.0 = 0 *)
   let rarity = clamp01 (1. -. stats.easiest_weight) in
   let rated = (step_weight *. steps) +. (scarcity_weight *. scarcity)
               +. (rarity_weight *. rarity) in
+  (* Unforgiving: 1 - forgiveness. cold->warm 1 - 0.11 = 0.89, so
+     hardness = 0.3*0 + 0.3*0.20 + 0.1*0 + 0.3*0.89 ~ 0.33 *)
   match forgiveness with
   | Some f -> rated +. (forgiveness_weight *. clamp01 (1. -. f))
   | None ->

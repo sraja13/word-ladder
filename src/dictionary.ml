@@ -112,7 +112,9 @@ let load_frequencies (dict : t) (path : string) : t =
 let common_cutoff = 5000
 let uncommon_cutoff = 7000
 
-(* 1.0 common, 0.4 uncommon, 0.1 rare. Weights ladders. *)
+(* 1.0 common, 0.4 uncommon, 0.1 rare. Weights ladders.
+   e.g. cord -> 1.0, wold -> 0.4. A ladder's weight is the product over its
+   middle words: cold cord card ward warm = 1.0 * 1.0 * 1.0 = 1.0. *)
 let familiarity (dict : t) (word : string) : float =
   match String_map.find_opt word dict.ranks with
   | Some rank when rank < common_cutoff -> 1.0

@@ -113,8 +113,8 @@ let best_ladder dict ~lock start target =
 type stats = {
   distance : int;
   ladders : int;
-  weighted_ladders : float;
-  easiest_weight : float;
+  weighted_ladders : float; (* sum of ladder weights: cold->warm 3.9 *)
+  easiest_weight : float; (* best ladder weight: cold->warm 1.0 *)
 }
 [@@deriving yojson]
 
@@ -160,6 +160,7 @@ let forgiveness dict ~lock start target =
        has at least one legal move, the next word along, so there is always
        something to take the share of, and at least one of those moves gets
        closer, which is why the result is never 0. *)
+    (* cold->warm: cold 2/15, cord 3/14, card 1/21, ward 1/19, avg ~ 0.11 *)
     let share word =
       let legal = neighbors dict ~lock word in
       let one_closer = Option.map pred (distance_to_target word) in
