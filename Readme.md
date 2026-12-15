@@ -7,9 +7,9 @@ word:
 cold -> cord -> card -> ward -> warm
 ```
 
-The game generates puzzles at three difficulties, gives hints, and scores you
-against the shortest possible solution. A locked-letter mode freezes one
-position for the whole ladder.
+The game generates puzzles at any difficulty from 0 to 1, chosen with a
+slider, gives hints, and scores you against the shortest possible solution.
+A locked-letter mode freezes one position for the whole ladder.
 
 Built for OCaml 5.5.0 with dune 3.24.
 
@@ -385,8 +385,9 @@ Any word other than `cold` appears in exactly one of the four buckets. That is
 why the only thing to remove is the word itself, which appears in all L.
 
 **Lengths can never collide.** A pattern's two parts add up to one less than
-the word's length, so `("col", "")` and `("cold", "")` are different keys. Words of different lengths are never
-neighbours, which is exactly the rule a ladder needs.
+the word's length, so `("col", "")` and `("cold", "")` are different keys.
+Words of different lengths are never neighbours, which is exactly the rule a
+ladder needs.
 
 A lookup is O(L log n + k) for k neighbours — L map lookups plus the cost of
 the results. The word itself does not have to be in the dictionary, which is
