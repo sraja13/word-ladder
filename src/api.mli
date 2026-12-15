@@ -14,8 +14,9 @@ type env = {
 type route =
   | New_game
       (** [/api/new]:
-          [{"difficulty": "Easy", "mode": "Locked_letter"}] or
-          [{"start": .., "target": .., "lock_position": 2}]. The ["mode"] and
+          [{"difficulty": 0.5, "mode": "Locked_letter"}] or
+          [{"start": .., "target": .., "lock_position": 2}]. ["difficulty"]
+          is a number from 0 (easiest) to 1 (hardest). The ["mode"] and
           ["lock_position"] fields are optional. *)
   | Guess  (** [/api/guess]: [{"game": .., "word": ..}] *)
   | Hint  (** [/api/hint]: [{"game": ..}]. The response adds ["hint"]. *)

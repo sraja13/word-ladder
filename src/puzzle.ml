@@ -118,11 +118,11 @@ let familiarity_passes = function
   | Classic -> [ (1.0, 25); (0.4, 8); (0.1, 4); (0., 3) ]
   | Locked_letter -> [ (1.0, 60); (0.4, 15); (0.1, 8); (0., 4) ]
 
-(* What the generator aims at on the [0, 1] hardness scale: Easy takes the
-   easiest candidate it rated, Hard the hardest, Medium the most middling.
-   Aiming at a point rather than clearing a threshold is what makes Medium
-   expressible at all. *)
-let target_hardness = function Easy -> 0. | Medium -> 0.5 | Hard -> 1.
+(* The level a slider setting falls in, which sets the word length and the
+   step range: the bottom third is Easy, the middle third Medium and the top
+   third Hard. The old buttons are 0, 0.5 and 1. *)
+let difficulty_of_rating rating =
+  if rating < 1. /. 3. then Easy else if rating < 2. /. 3. then Medium else Hard
 
 let random_element rng = function
   | [] -> None
@@ -139,11 +139,30 @@ let rec take n = function
   | x :: rest when n > 0 -> x :: take (n - 1) rest
   | _ -> []
 
-let generate ~full ~common difficulty mode rng =
+(* Where [rating] falls within its own third, from 0 to 1: 0.34 is the
+   bottom of Medium and 0.66 the top. Each level only makes puzzles in part of
+   the [hardness] scale, so aiming at [rating] itself left Easy always picking
+   its easiest candidate and Hard its hardest. Stretching each third over the
+   whole scale is what lets the slider move the puzzle within a level. *)
+let aim_within_level rating =
+  let level =
+    match difficulty_of_rating rating with
+    | Easy -> 0.
+    | Medium -> 1.
+    | Hard -> 2.
+  in
+  clamp01 ((rating *. 3.) -. level)
+
+let generate ~full ~common rating mode rng =
+  (* The level sets the word length and the step range; the place within it
+     is the [hardness] to aim at, 0 taking the easiest candidate rated and 1
+     the hardest. The old buttons, 0, 0.5 and 1, aim at 0, 0.5 and 1. *)
+  let rating = clamp01 rating in
+  let difficulty = difficulty_of_rating rating in
+  let aim = aim_within_level rating in
   let length = word_length difficulty in
   let low, high = step_range difficulty in
   let starts = Dictionary.words_of_length common length in
-  let aim = target_hardness difficulty in
   (* One start word: pick a lock if the mode calls for one, rate the targets
      it reaches, and give back the best candidate, or [None] to try another
      start. *)

@@ -1,10 +1,24 @@
 module String_map = Map.Make (String)
 module String_set = Set.Make (String)
 
+(* A word with one letter missing: "cold" without its "l" is
+   [{ before = "co"; after = "d" }]. Words sharing a pattern are one letter
+   apart. *)
+module Pattern = struct
+  type t = { before : string; after : string }
+
+  let compare (a : t) (b : t) : int =
+    match String.compare a.before b.before with
+    | 0 -> String.compare a.after b.after
+    | order -> order
+end
+
+module Pattern_map = Map.Make (Pattern)
+
 (* The words, their graph, and how common each is. *)
 type t = {
   words : String_set.t; (* Every valid word. *)
-  buckets : string list String_map.t; (* "co_d" -> ["cord"; "cold"] *)
+  buckets : string list Pattern_map.t; (* co, d -> ["cord"; "cold"] *)
   ranks : int String_map.t; (* 0 is the most used word. *)
 }
 
@@ -12,16 +26,20 @@ type t = {
 let is_word (s : string) : bool =
   s <> "" && String.for_all (fun c -> 'a' <= c && c <= 'z') s
 
-(* [patterns "cold"] is ["_old"; "c_ld"; "co_d"; "col_"]. *)
-let patterns (word : string) : string list =
-  List.init (String.length word) (fun i ->
-      String.mapi (fun j c -> if i = j then '_' else c) word)
+(* [patterns "cold"] is ("", "old"), ("c", "ld"), ("co", "d"), ("col", ""). *)
+let patterns (word : string) : Pattern.t list =
+  let length = String.length word in
+  List.init length (fun i ->
+      {
+        Pattern.before = String.sub word 0 i;
+        after = String.sub word (i + 1) (length - i - 1);
+      })
 
 (* Adds [word] to each of its patterns' buckets. *)
-let add_to_buckets (word : string) (buckets : string list String_map.t) :
-    string list String_map.t =
+let add_to_buckets (word : string) (buckets : string list Pattern_map.t) :
+    string list Pattern_map.t =
   List.fold_left
-    (fun buckets pattern -> String_map.add_to_list pattern word buckets)
+    (fun buckets pattern -> Pattern_map.add_to_list pattern word buckets)
     buckets (patterns word)
 
 (* Cleans the words into a set, then fills the buckets. *)
@@ -32,7 +50,7 @@ let of_words (words : string list) : t =
     |> List.filter is_word
     |> String_set.of_list (* Removes duplicates. *)
   in
-  let buckets = String_set.fold add_to_buckets words String_map.empty in
+  let buckets = String_set.fold add_to_buckets words Pattern_map.empty in
   { words; buckets; ranks = String_map.empty }
 
 (* A file's trimmed, nonblank lines. *)
@@ -60,7 +78,8 @@ let words_of_length (dict : t) (n : int) : string list =
 let neighbors (dict : t) (word : string) : string list =
   patterns word
   |> List.concat_map (fun pattern ->
-         String_map.find_opt pattern dict.buckets |> Option.value ~default:[])
+         Pattern_map.find_opt pattern dict.buckets
+         |> Option.value ~default:[])
   (* A word is in its own buckets, so remove it. *)
   |> List.filter (fun neighbor -> neighbor <> word)
   |> List.sort String.compare

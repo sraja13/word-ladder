@@ -180,7 +180,7 @@ let new_game_tests =
     (* A random Medium puzzle, Classic when no mode is given. *)
     ( "new random" >:: fun _ ->
       let response =
-        ok Api.New_game (`Assoc [ ("difficulty", `String "Medium") ])
+        ok Api.New_game (`Assoc [ ("difficulty", `Float 0.5) ])
       in
       assert_json (`String "Medium") (member "difficulty" response);
       assert_json (`Int 4) (member "optimal_steps" response);
@@ -188,7 +188,7 @@ let new_game_tests =
     (* There are no 5-letter common words to make a Hard puzzle from. *)
     ( "new random fails" >:: fun _ ->
       let request =
-        `Assoc [ ("difficulty", `String "Hard"); ("mode", `String "Classic") ]
+        `Assoc [ ("difficulty", `Int 1); ("mode", `String "Classic") ]
       in
       assert_equal ~printer:Fun.id "couldn't make a puzzle, try again"
         (error Api.New_game request) );
@@ -197,7 +197,7 @@ let new_game_tests =
       let request =
         `Assoc
           [
-            ("difficulty", `String "Medium"); ("mode", `String "Locked_letter");
+            ("difficulty", `Float 0.5); ("mode", `String "Locked_letter");
           ]
       in
       assert_equal ~printer:Fun.id "couldn't make a puzzle, try again"
@@ -299,14 +299,18 @@ let error_tests =
     ( "hint when over" >:: fun _ ->
       assert_equal ~printer:Fun.id "the game is over" (error Api.Hint finished)
     );
-    (* Unknown difficulties and modes are rejected. *)
+    (* Difficulties outside 0 to 1, and unknown modes, are rejected. *)
     ( "bad difficulty" >:: fun _ ->
-      assert_equal ~printer:Fun.id "unknown difficulty \"Impossible\""
-        (error Api.New_game (`Assoc [ ("difficulty", `String "Impossible") ]))
-    );
+      let message = "\"difficulty\" must be a number from 0 to 1" in
+      assert_equal ~printer:Fun.id message
+        (error Api.New_game (`Assoc [ ("difficulty", `String "Hard") ]));
+      assert_equal ~printer:Fun.id message
+        (error Api.New_game (`Assoc [ ("difficulty", `Float 1.5) ]));
+      assert_equal ~printer:Fun.id message
+        (error Api.New_game (`Assoc [ ("difficulty", `Int (-1)) ])) );
     ( "bad mode" >:: fun _ ->
       let request =
-        `Assoc [ ("difficulty", `String "Easy"); ("mode", `String "Locked") ]
+        `Assoc [ ("difficulty", `Int 0); ("mode", `String "Locked") ]
       in
       assert_equal ~printer:Fun.id "unknown mode \"Locked\""
         (error Api.New_game request) );

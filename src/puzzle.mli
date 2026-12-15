@@ -21,6 +21,11 @@ val step_range : difficulty -> int * int
 (** [step_range d] is the inclusive range of [optimal_steps] allowed at
     difficulty [d]: 3-4 for [Easy], 4-6 for [Medium], 6-9 for [Hard]. *)
 
+val difficulty_of_rating : float -> difficulty
+(** [difficulty_of_rating r] is the level a difficulty setting [r] in [0, 1]
+    falls in: [Easy] below 1/3, [Medium] below 2/3, and [Hard] from there up.
+    The level sets the word length and the step range. *)
+
 val hardness : difficulty -> Solver.stats -> forgiveness:float option -> float
 (** [hardness d stats ~forgiveness] rates a candidate puzzle, higher meaning
     harder. Fewer weighted shortest ladders, a lower [easiest_weight] and a
@@ -31,17 +36,21 @@ val hardness : difficulty -> Solver.stats -> forgiveness:float option -> float
 val generate :
   full:Dictionary.t ->
   common:Dictionary.t ->
-  difficulty ->
+  float ->
   mode ->
   Random.State.t ->
   t option
-(** [generate ~full ~common difficulty mode rng] is a random puzzle whose start
-    and target come from [common] and whose shortest solution, searched over
-    [full], is within [step_range difficulty]. It picks a random start word,
-    runs {!Solver.stats_from} once, keeps the targets at an allowed distance,
-    computes {!Solver.forgiveness} for a few of them, and picks one whose
-    {!hardness} suits [difficulty]: high for [Hard], low for [Easy]. It retries
-    with a new start a bounded number of times.
+(** [generate ~full ~common rating mode rng] is a random puzzle for the
+    difficulty setting [rating], from 0 (easiest) to 1 (hardest); values
+    outside [0, 1] are clamped. Its level is [difficulty_of_rating rating].
+    The start and target come from [common], and the shortest solution,
+    searched over [full], is within the level's {!step_range}. It picks a
+    random start word, runs {!Solver.stats_from} once, keeps the targets at an
+    allowed distance, computes {!Solver.forgiveness} for a few of them, and
+    picks the one whose {!hardness} is closest to where [rating] falls within
+    its level's third of the slider: the bottom of a third takes the easiest
+    candidate and the top the hardest. It retries with a new start a bounded
+    number of times.
 
     In [Locked_letter] mode it also picks a random position to lock, runs the
     searches under that lock, and prefers targets where the lock makes the

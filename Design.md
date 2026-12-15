@@ -48,9 +48,9 @@ browser.
 |                                                            |
 |   Change one letter at a time to reach the target word.    |
 |                                                            |
-|   New game:   [ Easy ]   [ Medium ]   [ Hard ]             |
-|               3 letters  4 letters    5 letters            |
-|               3-4 steps  4-6 steps    6-9 steps            |
+|   New game:   Difficulty  0 [=====o=====] 1   [ Play ]     |
+|               0.50 · Medium · 4 letters · 4-6 steps        |
+|                                                            |
 |   Mode:       (•) Classic   ( ) Locked letter              |
 |                                                            |
 |   Custom:     start [ cold ]  target [ warm ]  [ Play ]    |
@@ -60,8 +60,14 @@ browser.
 +------------------------------------------------------------+
 ```
 
-- **Easy / Medium / Hard** generates a random puzzle and opens the game page.
-- **Play** with custom words checks them first. Errors are shown inline:
+- **Difficulty** is a slider from 0 (easiest) to 1 (hardest). Its bottom
+  third is Easy (3 letters, 3-4 steps), the middle third Medium (4 letters,
+  4-6 steps) and the top third Hard (5 letters, 6-9 steps). Within a third,
+  further right means a harder puzzle of that level: 0.34 aims at the
+  easiest Medium puzzle, 0.5 at a middling one and 0.66 at the hardest.
+- **Play** next to the slider generates a random puzzle and opens the game
+  page.
+- **Play** in the custom row checks the words first. Errors are shown inline:
   - `"wrom" is not a word`
   - `"cold" and "heat" can't be connected`
   - `words must be the same length`
@@ -69,7 +75,7 @@ browser.
 
 ### 2.2 Game page
 
-The player clicks **Medium** and gets `cold → warm`. The shortest solution is 4
+The player leaves the slider at 0.5, clicks **Play** and gets `cold → warm`. The shortest solution is 4
 steps.
 
 ```
@@ -144,7 +150,7 @@ continues where the player left off.
 
 ### 2.3 Locked letter mode
 
-The player selects **Locked letter** on the home page and clicks **Medium**.
+The player selects **Locked letter** on the home page and plays at 0.5.
 The game picks a puzzle and a position to lock, here the 2nd letter, `o`.
 Every word in the ladder must keep that letter.
 
@@ -238,14 +244,15 @@ and sends it back unchanged with the next request. The routes are the
 
 | Endpoint | Request body | Used by |
 |---|---|---|
-| `/api/new` | `{"difficulty": "Medium", "mode": "Classic"}` or `{"start": "cold", "target": "warm", "lock_position": 2}` | Easy / Medium / Hard, custom Play |
+| `/api/new` | `{"difficulty": 0.5, "mode": "Classic"}` or `{"start": "cold", "target": "warm", "lock_position": 2}` | Difficulty slider, custom Play |
 | `/api/guess` | `{"game": {…}, "word": "cord"}` | Submit |
 | `/api/hint` | `{"game": {…}}` | Hint |
 | `/api/undo` | `{"game": {…}}` | Undo |
 | `/api/give-up` | `{"game": {…}}` | Give up |
 | `/api/solve` | `{"start": "black", "target": "white"}` | Solver page |
 
-`"mode"` and `"lock_position"` are optional. `"lock_position"` counts from 1,
+`"difficulty"` is a number from 0 to 1. `"mode"` and `"lock_position"` are
+optional. `"lock_position"` counts from 1,
 as shown to the player.
 
 **Game response.** `/api/new`, `/api/guess`, `/api/hint`, `/api/undo` and
@@ -295,11 +302,13 @@ or `"No ladder from \"xxxx\" reaches \"warm\". Try undoing."` from `/api/hint`.
 
 **Dictionary and neighbors.** A word's neighbors are the dictionary words that
 differ from it in exactly one position. Comparing against every word would
-take O(n) per lookup, so the dictionary is indexed by wildcard patterns
-instead. Each word of length L is stored under L keys, one per position. For
-example, `cold` is stored under `_old`, `c_ld`, `co_d` and `col_`. The
-neighbors of a word are the union of its L buckets, minus the word itself.
-The buckets are an immutable `Map` from pattern to word list. Building it
+take O(n) per lookup, so the dictionary is indexed by patterns instead. A
+pattern is a word with one letter taken out, stored as a record of the part
+before the gap and the part after it. Each word of length L is stored under L
+patterns, one per position. For example, `cold` is stored under
+`("", "old")`, `("c", "ld")`, `("co", "d")` and `("col", "")`. The neighbors
+of a word are the union of its L buckets, minus the word itself. The buckets
+are an immutable `Map` from pattern to word list. Building it
 takes O(n · L log n), and a neighbor lookup takes O(L log n + k), where k is
 the number of neighbors.
 
@@ -310,7 +319,7 @@ differ in one letter. We considered three ways to represent this graph:
 |---|---|---|---|---|
 | A. No index: compare against every word on each lookup | None | Just the word list | O(n · L), slow | Easy: filter while scanning |
 | B. Full graph: precompute every word's neighbor list at startup | Slowest: compute all edges | Largest: every edge stored | O(log n) | Hard: needs a separate graph for each locked position and letter, or filtering anyway |
-| C. Implicit graph (our choice): store only the wildcard buckets, compute neighbors when BFS asks | Fast: one pass over the words | n · L bucket entries | O(L log n + k) | Easy: filter the neighbor function |
+| C. Implicit graph (our choice): store only the pattern buckets, compute neighbors when BFS asks | Fast: one pass over the words | n · L bucket entries | O(L log n + k) | Easy: filter the neighbor function |
 
 We chose **C**. Lookups are almost as fast as with a precomputed graph, and
 the index is smaller and quicker to build. More importantly, the graph is
@@ -461,8 +470,10 @@ If only 1 of 12 legal moves is good, that step is hard to find. If 4 of 6 are
 good, it is easy. This needs one extra BFS per target, so we only compute it
 for a few candidates, to stay within the puzzle generation time target below.
 
-Easy puzzles favor a high weighted solution count, a familiar easiest path and
-a high share of good moves, and Hard puzzles favor the opposite. In locked
+Low slider settings favor a high weighted solution count, a familiar easiest
+path and a high share of good moves, and high settings favor the opposite:
+the generator picks the candidate whose `Puzzle.hardness` is closest to
+where the setting falls within its level's third. In locked
 letter mode, every count and weight uses the locked graph. `Puzzle.hardness`
 combines the measures into one number, and its weights will be tuned by
 playing the generated puzzles.
@@ -533,7 +544,7 @@ signature. `Solver` is the only module that applies it to words.
 | Module | Responsibility |
 |---|---|
 | [`Search.Bfs`](src/search/bfs.mli) | **General library.** BFS functor over any graph, plus `Paths`, a functor over a semiring that summarizes all shortest paths, the `Count`, `Sum_product` and `Max_product` semirings, and `Product` to combine them |
-| [`Dictionary`](src/dictionary.mli) | Loads word lists and frequencies, checks membership, finds one-letter neighbors using wildcard buckets, gives each word's familiarity weight |
+| [`Dictionary`](src/dictionary.mli) | Loads word lists and frequencies, checks membership, finds one-letter neighbors using pattern buckets, gives each word's familiarity weight |
 | [`Ladder`](src/ladder.mli) | The rules: the lock type, whether a step or a whole ladder is legal, and why not |
 | [`Solver`](src/solver.mli) | `Search.Bfs` applied to words: shortest and most familiar ladders, distances, and the difficulty measures (`stats_from`, `forgiveness`), with or without a lock |
 | [`Puzzle`](src/puzzle.mli) | Difficulty levels and modes, the `hardness` rating, random puzzle generation, validating custom puzzles |

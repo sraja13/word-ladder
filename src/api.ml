@@ -50,13 +50,14 @@ let game_field (request : json) : (Game.t, string) result =
   | Some game ->
       Game.of_yojson game |> Result.map_error (fun _ -> "invalid \"game\"")
 
-(* "Medium" -> [Medium]. *)
-let difficulty_of_string (name : string) : (Puzzle.difficulty, string) result =
-  match name with
-  | "Easy" -> Ok Puzzle.Easy
-  | "Medium" -> Ok Puzzle.Medium
-  | "Hard" -> Ok Puzzle.Hard
-  | _ -> Error (Printf.sprintf "unknown difficulty %S" name)
+(* The slider's setting, from 0 (easiest) to 1 (hardest). *)
+let rating_field (request : json) : (float, string) result =
+  let in_range rating = 0. <= rating && rating <= 1. in
+  match field "difficulty" request with
+  | Some (`Float rating) when in_range rating -> Ok rating
+  | Some (`Int rating) when in_range (float_of_int rating) ->
+      Ok (float_of_int rating)
+  | _ -> Error "\"difficulty\" must be a number from 0 to 1"
 
 (* "Classic" -> [Classic]. *)
 let mode_of_string (name : string) : (Puzzle.mode, string) result =
@@ -131,16 +132,14 @@ let new_game (env : env) (rng : Random.State.t) (request : json) :
   match field "difficulty" request with
   | None -> custom_puzzle env request |> Result.map Game.start
   | Some _ -> (
-      let* difficulty =
-        Result.bind (string_field "difficulty" request) difficulty_of_string
-      in
+      let* rating = rating_field request in
       let* mode =
         match field "mode" request with
         | None -> Ok Puzzle.Classic
         | Some _ -> Result.bind (string_field "mode" request) mode_of_string
       in
       match
-        Puzzle.generate ~full:env.full ~common:env.common difficulty mode rng
+        Puzzle.generate ~full:env.full ~common:env.common rating mode rng
       with
       | Some puzzle -> Ok (Game.start puzzle)
       | None -> Error "couldn't make a puzzle, try again")

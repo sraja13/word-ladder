@@ -38,31 +38,24 @@ Then open <http://localhost:8080> to play.
 
 ### Coverage
 
-Both libraries are instrumented with `bisect_ppx_ng`. The measurement files
-have to be written outside dune's sandbox, or they are discarded with it, so
-`BISECT_FILE` must be set to an absolute path:
+Both libraries are instrumented with `bisect_ppx_ng`, and `test/dune` is set
+up the way the course assignments are, so coverage is:
 
 ```sh
-COV=$(mktemp -d)
-dune build --instrument-with bisect_ppx_ng @all
-(cd _build/default/test &&
-   for t in test_bfs test_ladder test_puzzle test_dictionary test_game \
-            test_solver test_api; do
-     BISECT_FILE=$COV/$t ./$t.exe > /dev/null
-   done)
-bisect-ppx-report summary --coverage-path $COV --per-file
-bisect-ppx-report html    --coverage-path $COV   # _coverage/index.html
+dune test --instrument-with bisect_ppx_ng
+bisect-ppx-report summary --per-file
+bisect-ppx-report html       # _coverage/index.html
 ```
 
 ```
 100.00 %    75/75     src/search/bfs.ml
-100.00 %    59/59     src/dictionary.ml
- 99.45 %   181/182    src/puzzle.ml
+100.00 %    61/61     src/dictionary.ml
+ 99.47 %   189/190    src/puzzle.ml
  98.99 %    98/99     src/solver.ml
  98.81 %    83/84     src/ladder.ml
- 97.83 %   135/138    src/api.ml
+ 97.90 %   140/143    src/api.ml
  93.65 %    59/63     src/game.ml
- 98.57 %   690/700    Project coverage
+ 98.60 %   705/715    Project coverage
 ```
 
 Every module is now above the Dec 16 target of 90%. `Search.Bfs` and
@@ -112,14 +105,14 @@ dune exec demo/dream/demo.exe     # then open http://localhost:8080
 | [`Search.Bfs`](src/search/bfs.mli) | **Complete.** `shortest_path`, `distances`, all four semirings, `Paths.summarize` | 56 |
 | [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
 | [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 50, 7 of them QCheck |
-| [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty tables, `hardness`, `generate` for both modes, `custom` | 44 |
-| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, wildcard-bucket index, `neighbors`, familiarity weights | 11, 1 of them QCheck |
+| [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty slider and tables, `hardness`, `generate` for both modes, `custom` | 50 |
+| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, pattern-bucket index, `neighbors`, familiarity weights | 11, 1 of them QCheck |
 | [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 29 |
 | [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 28 |
 | [`bin/solve.ml`](bin/solve.ml) | **Complete.** The command line solver from section 2.5, with the same output as the design doc | checked by hand |
 | Front end ([`static/`](static/)) | Home, game and solver pages: guessing, hints, undo, give up, locked letter display, the win and give-up screens, saving to `localStorage` | checked in a browser |
 
-**270 tests, all passing.** Every commit in the history builds and passes its
+**274 tests, all passing.** Every commit in the history builds and passes its
 own tests on its own.
 
 **The game is playable end to end.** `dune exec bin/server.exe` serves the
@@ -281,7 +274,7 @@ Six steps, around the walls. Not a line of the library changed.
 |---|---|---|
 | A word | `string`, lowercase a-z, enforced at `Dictionary.of_words` | - |
 | A ladder | `string list`, start word first | no |
-| The dictionary | `Dictionary.t`: word set, wildcard buckets, frequency counts | **yes** |
+| The dictionary | `Dictionary.t`: word set, pattern buckets, frequency counts | **yes** |
 | The graph | nothing - a `string -> string list` function | - |
 | The lock | `{ position : int; letter : char }`; `lock option`, `None` = classic | no |
 | A rule violation | `step_error` variant carrying the offending words | no |
@@ -293,7 +286,7 @@ Six steps, around the walls. Not a line of the library changed.
 Four decisions run through that table.
 
 **Abstract exactly where the internals should stay free to change.**
-`Dictionary.t` hides the wildcard index because that index is an
+`Dictionary.t` hides the pattern index because that index is an
 implementation detail: neighbour caching could be added later without the
 interface moving. `Game.t` is abstract so a player cannot hand-build a ladder
 into existence. Everything else is a plain record, because for a puzzle or a
@@ -353,11 +346,13 @@ position. The obvious way is to compare against every word, which is O(n) per
 lookup — and the BFS does one lookup per word it reaches, so that cost lands
 in the inner loop of everything.
 
-Instead, each word of length L is filed under **L wildcard patterns**, one per
-position, with that position blanked out. `cold` goes under four keys:
+Instead, each word of length L is filed under **L patterns**, one per
+position, with the letter at that position taken out. A pattern is a record
+of the part before the gap and the part after it,
+`{ before : string; after : string }`, so `cold` goes under four keys:
 
 ```
-_old    c_ld    co_d    col_
+("", "old")    ("c", "ld")    ("co", "d")    ("col", "")
 ```
 
 The index is an immutable `Map` from pattern to word list. Building it is one
@@ -368,10 +363,10 @@ union. From `data/words.txt`:
 
 | Pattern | Bucket |
 |---|---|
-| `_old` | bold **cold** fold gold hold mold sold told wold |
-| `c_ld` | **cold** |
-| `co_d` | coed **cold** cord |
-| `col_` | cola **cold** cole cols colt coly |
+| `("", "old")` | bold **cold** fold gold hold mold sold told wold |
+| `("c", "ld")` | **cold** |
+| `("co", "d")` | coed **cold** cord |
+| `("col", "")` | cola **cold** cole cols colt coly |
 
 Union, minus `cold` itself: **15 neighbours from 4 map lookups**, instead of
 3,871 string comparisons against every four-letter word.
@@ -389,8 +384,8 @@ everywhere except possibly *j* — so it agrees everywhere, and `b` *is* `cold`.
 Any word other than `cold` appears in exactly one of the four buckets. That is
 why the only thing to remove is the word itself, which appears in all L.
 
-**Lengths can never collide.** A pattern is as long as the word it came from,
-so `col_` and `cold_` are different keys. Words of different lengths are never
+**Lengths can never collide.** A pattern's two parts add up to one less than
+the word's length, so `("col", "")` and `("cold", "")` are different keys. Words of different lengths are never
 neighbours, which is exactly the rule a ladder needs.
 
 A lookup is O(L log n + k) for k neighbours — L map lookups plus the cost of

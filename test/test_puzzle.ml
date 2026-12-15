@@ -20,6 +20,12 @@ let name = function
   | Puzzle.Medium -> "Medium"
   | Puzzle.Hard -> "Hard"
 
+(* The slider setting that used to be each button. *)
+let rating = function
+  | Puzzle.Easy -> 0.
+  | Puzzle.Medium -> 0.5
+  | Puzzle.Hard -> 1.
+
 (* A mode's name, likewise. *)
 let mode_name = function
   | Puzzle.Classic -> "Classic"
@@ -41,6 +47,17 @@ let table_tests =
         (Puzzle.word_length Puzzle.Medium);
       assert_equal ~msg:"Hard" ~printer:string_of_int 5
         (Puzzle.word_length Puzzle.Hard) );
+    ( "difficulty_of_rating: thirds of the slider" >:: fun _ ->
+      let check expected r =
+        assert_equal ~msg:(string_of_float r) ~printer:name expected
+          (Puzzle.difficulty_of_rating r)
+      in
+      check Puzzle.Easy 0.;
+      check Puzzle.Easy 0.3;
+      check Puzzle.Medium 0.34;
+      check Puzzle.Medium 0.5;
+      check Puzzle.Hard 0.67;
+      check Puzzle.Hard 1. );
     ( "word_length: covers the lengths in data/words.txt" >:: fun _ ->
       (* The word list holds 3 to 5 letter words, so every difficulty has to
          ask for a length that is actually in it. *)
@@ -228,8 +245,8 @@ let hardness_tests =
             (rating >= 0. && rating <= 1.))
         (all_ratings ()) );
     ( "hardness: the extremes are exactly 0 and 1" >:: fun _ ->
-      (* Worth pinning: it is what makes `target_hardness` in generate able to
-         aim at 0 and 1 and mean "the easiest" and "the hardest". *)
+      (* Worth pinning: it is what makes a setting of 0 or 1 in generate
+         mean "the easiest" and "the hardest". *)
       let low, high = Puzzle.step_range Puzzle.Medium in
       assert_equal ~msg:"hardest possible" ~cmp:(fun a b -> Float.abs (a -. b) <= 1e-12)
         ~printer:show_float 1.0
@@ -564,7 +581,9 @@ let each_puzzle f =
                 Printf.sprintf "%s %s seed %d" (name difficulty)
                   (mode_name mode) seed
               in
-              match Puzzle.generate ~full ~common difficulty mode rng with
+              match
+                Puzzle.generate ~full ~common (rating difficulty) mode rng
+              with
               | None -> assert_failure (label ^ ": no puzzle generated")
               | Some p -> f ~full ~common ~difficulty ~mode ~label p)
             seeds)
@@ -693,7 +712,7 @@ let generate_tests =
           List.iter
             (fun mode ->
               let generate () =
-                Puzzle.generate ~full ~common difficulty mode
+                Puzzle.generate ~full ~common (rating difficulty) mode
                   (Random.State.make [| 7 |])
               in
               let shown = function
@@ -713,7 +732,7 @@ let generate_tests =
         List.map
           (fun seed ->
             match
-              Puzzle.generate ~full ~common Puzzle.Medium Puzzle.Classic
+              Puzzle.generate ~full ~common 0.5 Puzzle.Classic
                 (Random.State.make [| seed |])
             with
             | None -> assert_failure ("no puzzle for seed " ^ string_of_int seed)
@@ -734,7 +753,7 @@ let generate_tests =
       let failures =
         List.filter
           (fun seed ->
-            Puzzle.generate ~full ~common Puzzle.Easy Puzzle.Locked_letter
+            Puzzle.generate ~full ~common 0. Puzzle.Locked_letter
               (Random.State.make [| seed |])
             = None)
           (List.init 60 (fun i -> i + 1))
@@ -756,7 +775,7 @@ let generate_tests =
                 ~msg:(name difficulty ^ " " ^ mode_name mode)
                 ~printer:(function None -> "none" | Some p -> show_puzzle p)
                 None
-                (Puzzle.generate ~full ~common:empty difficulty mode
+                (Puzzle.generate ~full ~common:empty (rating difficulty) mode
                    (Random.State.make [| 1 |])))
             modes)
         difficulties );
@@ -778,7 +797,7 @@ let generate_tests =
             ~printer:(function None -> "none" | Some p -> show_puzzle p)
             None
             (Puzzle.generate ~full ~common:(Dictionary.of_words [ "cat" ])
-               Puzzle.Easy mode (Random.State.make [| 1 |])))
+               0. mode (Random.State.make [| 1 |])))
         modes );
     ( "generate: the ladder it offers is made of words the player knows"
     >:: fun _ ->
@@ -797,7 +816,7 @@ let generate_tests =
             List.filter
               (fun seed ->
                 match
-                  Puzzle.generate ~full ~common difficulty mode
+                  Puzzle.generate ~full ~common (rating difficulty) mode
                     (Random.State.make [| seed |])
                 with
                 | None -> false
@@ -843,7 +862,7 @@ let generate_tests =
       let steps =
         List.filter_map
           (fun seed ->
-            Puzzle.generate ~full ~common Puzzle.Hard Puzzle.Classic
+            Puzzle.generate ~full ~common 1. Puzzle.Classic
               (Random.State.make [| seed |])
             |> Option.map (fun (p : Puzzle.t) -> p.optimal_steps))
           (List.init 12 (fun i -> i + 1))
@@ -854,6 +873,49 @@ let generate_tests =
            (List.length above) (List.length steps) floor
            (String.concat " " (List.map string_of_int steps)))
         (List.length above * 3 >= List.length steps) );
+    ( "generate: a setting between the old buttons" >:: fun _ ->
+      (* 0.8 is in the Hard third, so five letters and Hard's steps. *)
+      let full, common = Lazy.force lists in
+      match
+        Puzzle.generate ~full ~common 0.8 Puzzle.Classic
+          (Random.State.make [| 1 |])
+      with
+      | None -> assert_failure "no puzzle generated"
+      | Some p ->
+          let low, high = Puzzle.step_range Puzzle.Hard in
+          assert_equal ~printer:name Puzzle.Hard p.difficulty;
+          assert_equal ~printer:string_of_int 5 (String.length p.start);
+          assert_bool "steps in Hard's range"
+            (low <= p.optimal_steps && p.optimal_steps <= high) );
+    ( "generate: moving the slider within a level changes the puzzle"
+    >:: fun _ ->
+      (* 0.34 is the bottom of Medium and 0.66 the top, so the top should
+         average more steps over the same seeds. *)
+      let full, common = Lazy.force lists in
+      let total r =
+        List.fold_left
+          (fun sum seed ->
+            match
+              Puzzle.generate ~full ~common r Puzzle.Classic
+                (Random.State.make [| seed |])
+            with
+            | None -> assert_failure "no puzzle generated"
+            | Some p -> sum + p.optimal_steps)
+          0 seeds
+      in
+      let bottom = total 0.34 and top = total 0.66 in
+      assert_bool
+        (Printf.sprintf "bottom %d steps, top %d steps" bottom top)
+        (bottom < top) );
+    ( "generate: a setting outside [0, 1] is clamped" >:: fun _ ->
+      let full, common = Lazy.force lists in
+      let generate r =
+        Puzzle.generate ~full ~common r Puzzle.Classic
+          (Random.State.make [| 2 |])
+      in
+      let shown = function None -> "none" | Some p -> show_puzzle p in
+      assert_equal ~printer:shown (generate 0.) (generate (-3.));
+      assert_equal ~printer:shown (generate 1.) (generate 7.) );
     ( "generate: a common list with no word of the needed length gives None"
     >:: fun _ ->
       (* Easy wants three letters, so a list of four-letter words leaves it
@@ -863,7 +925,7 @@ let generate_tests =
         None
         (Puzzle.generate ~full
            ~common:(Dictionary.of_words [ "cold"; "warm" ])
-           Puzzle.Easy Puzzle.Classic
+           0. Puzzle.Classic
            (Random.State.make [| 1 |])) );
   ]
 

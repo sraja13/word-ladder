@@ -1,42 +1,37 @@
-; Several executables in one directory, so each needs its own (modules).
+; Every test executable, run together by the rule below.
 
-(test
- (name test_bfs)
- (modules test_bfs)
- (libraries search ounit2))
+(executables
+ (names
+  test_bfs
+  test_ladder
+  test_puzzle
+  test_dictionary
+  test_game
+  test_solver
+  test_api)
+ (libraries search word_ladder ounit2 qcheck-core qcheck-ounit yojson))
 
-(test
- (name test_ladder)
- (modules test_ladder)
- (libraries word_ladder ounit2))
+; Runs the tests with `dune test`. Coverage goes to _bisect, as in the
+; assignments, so `dune test --instrument-with bisect_ppx_ng` is all coverage
+; needs. The dictionary and puzzle tests read the real word lists.
 
-; generate is tested against the real word lists, as test_dictionary is.
-(test
- (name test_puzzle)
- (modules test_puzzle)
- (libraries word_ladder ounit2)
+(rule
+ (target
+  (dir "_bisect"))
+ (alias runtest)
  (deps
-  (glob_files ../data/*.txt)))
-
-(tests
- (names test_dictionary)
- (modules test_dictionary)
- (libraries word_ladder ounit2 qcheck-core qcheck-ounit)
- (deps
-  (glob_files ../data/*.txt)))
-
-(test
- (name test_game)
- (modules test_game)
- (libraries word_ladder ounit2))
-
-; the ladder properties are QCheck, as test_dictionary's neighbors are.
-(test
- (name test_solver)
- (modules test_solver)
- (libraries word_ladder ounit2 qcheck-core qcheck-ounit))
-
-(test
- (name test_api)
- (modules test_api)
- (libraries word_ladder ounit2 yojson))
+  (glob_files ../data/*.txt))
+ (action
+  (setenv
+   BISECT_FILE
+   "_bisect/bisect"
+   (progn
+    (run mkdir -p _bisect)
+    (run touch _bisect/dummy)
+    (run %{exe:test_bfs.exe})
+    (run %{exe:test_ladder.exe})
+    (run %{exe:test_puzzle.exe})
+    (run %{exe:test_dictionary.exe})
+    (run %{exe:test_game.exe})
+    (run %{exe:test_solver.exe})
+    (run %{exe:test_api.exe})))))
