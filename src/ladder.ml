@@ -11,16 +11,17 @@ type step_error =
 let one_letter_apart a b =
   String.length a = String.length b
   &&
-  let length = String.length a in
-  (* Stops as soon as a second difference turns up, so a long pair that
-     differs early costs no more than a short one. *)
-  let rec count position differences =
-    if differences > 1 || position = length then differences
-    else
-      count (position + 1)
-        (if a.[position] = b.[position] then differences else differences + 1)
+  (* [seen] is whether a difference has already been found. Returning false at
+     the second one stops the walk there, so a long pair that differs early
+     costs no more than a short one. *)
+  let rec differs_once position ~seen =
+    if position = String.length a then seen
+    else if Char.equal a.[position] b.[position] then
+      differs_once (position + 1) ~seen
+    else if seen then false
+    else differs_once (position + 1) ~seen:true
   in
-  count 0 0 = 1
+  differs_once 0 ~seen:false
 
 let respects_lock ~lock word =
   match lock with
