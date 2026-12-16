@@ -96,9 +96,9 @@ let lock_json (lock : Ladder.lock option) : json =
 
 (* Every game route's reply: what the page shows, plus the game to send back. *)
 let game_response ?(extra : (string * json) list = []) (game : Game.t) : json =
-  let puzzle = Game.puzzle game in
+  let puzzle = game.Game.puzzle in
   let solution =
-    match Game.status game with
+    match game.Game.status with
     | Gave_up solution -> [ ("solution", words_json solution) ]
     | In_progress | Won -> []
   in
@@ -110,9 +110,9 @@ let game_response ?(extra : (string * json) list = []) (game : Game.t) : json =
        ("difficulty", `String (difficulty_name puzzle.difficulty));
        ("lock", lock_json puzzle.lock);
        ("optimal_steps", `Int puzzle.optimal_steps);
-       ("ladder", words_json (Game.ladder game));
-       ("status", `String (status_name (Game.status game)));
-       ("hints_used", `Int (Game.hints_used game));
+       ("ladder", words_json (game.Game.ladder));
+       ("status", `String (status_name (game.Game.status)));
+       ("hints_used", `Int (game.Game.hints_used));
        ("score", `Int (Game.score game));
      ]
     @ solution @ extra)
@@ -155,13 +155,13 @@ let guess (env : env) (request : json) : (json, string) result =
 (* /api/hint: plays the next word or says why not. *)
 let hint (env : env) (request : json) : (json, string) result =
   let* game = game_field request in
-  match (Game.hint env.full game, Game.status game) with
+  match (Game.hint env.full game, game.Game.status) with
   | Some (game, word), _ ->
       Ok (game_response ~extra:[ ("hint", `String word) ] game)
   | None, In_progress ->
       Error
         (Printf.sprintf "No ladder from %S reaches %S. Try undoing."
-           (Game.current_word game) (Game.puzzle game).target)
+           (Game.current_word game) (game.Game.puzzle).target)
   | None, (Won | Gave_up _) -> Error "the game is over"
 
 (* /api/solve: the best ladder and its steps. *)

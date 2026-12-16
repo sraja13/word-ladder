@@ -44,10 +44,10 @@ let start_tests =
     (* A new game holds only the start word. *)
     ( "start" >:: fun _ ->
       let game = Game.start puzzle in
-      assert_equal ~printer:show_ladder [ "cold" ] (Game.ladder game);
-      assert_equal ~printer:show_status Game.In_progress (Game.status game);
-      assert_equal ~printer:string_of_int 0 (Game.hints_used game);
-      assert_equal puzzle (Game.puzzle game) );
+      assert_equal ~printer:show_ladder [ "cold" ] (game.Game.ladder);
+      assert_equal ~printer:show_status Game.In_progress (game.Game.status);
+      assert_equal ~printer:string_of_int 0 (game.Game.hints_used);
+      assert_equal puzzle (game.Game.puzzle) );
   ]
 
 let undo_tests =
@@ -56,17 +56,17 @@ let undo_tests =
     ( "undo one word" >:: fun _ ->
       let game = make [ "cold"; "cord"; "card" ] Game.In_progress in
       assert_equal ~printer:show_ladder [ "cold"; "cord" ]
-        (Game.ladder (Game.undo game)) );
+        ((Game.undo game).Game.ladder) );
     (* Never removes the start word. *)
     ( "undo at start" >:: fun _ ->
       let game = Game.start puzzle in
       assert_equal ~printer:show_ladder [ "cold" ]
-        (Game.ladder (Game.undo game)) );
+        ((Game.undo game).Game.ladder) );
     (* Finished games can't be undone. *)
     ( "undo after winning" >:: fun _ ->
       let game = make won_ladder Game.Won in
       assert_equal ~printer:show_ladder won_ladder
-        (Game.ladder (Game.undo game)) );
+        ((Game.undo game).Game.ladder) );
   ]
 
 (* Just the words in [won_ladder], so other words are "not a word". *)
@@ -93,8 +93,8 @@ let guess_tests =
   [
     (* A legal word is added. *)
     ( "guess accepted" >:: fun _ ->
-      assert_equal ~printer:show_ladder [ "cold"; "cord" ] (Game.ladder cord);
-      assert_equal ~printer:show_status Game.In_progress (Game.status cord) );
+      assert_equal ~printer:show_ladder [ "cold"; "cord" ] (cord.Game.ladder);
+      assert_equal ~printer:show_status Game.In_progress (cord.Game.status) );
     (* Each rule gives its own message. *)
     ( "guess not a word" >:: fun _ ->
       assert_equal ~printer:Fun.id "\"cald\" is not a word"
@@ -111,7 +111,7 @@ let guess_tests =
     (* A rejected guess leaves the ladder alone. *)
     ( "guess rejected keeps ladder" >:: fun _ ->
       ignore (Game.guess dict cord "cald");
-      assert_equal ~printer:show_ladder [ "cold"; "cord" ] (Game.ladder cord) );
+      assert_equal ~printer:show_ladder [ "cold"; "cord" ] (cord.Game.ladder) );
     (* Locked letter mode rejects words that change the lock. *)
     ( "guess breaks lock" >:: fun _ ->
       let lock = Some { Ladder.position = 1; letter = 'o' } in
@@ -121,12 +121,12 @@ let guess_tests =
     (* Reaching the target wins with a perfect score. *)
     ( "guess wins" >:: fun _ ->
       let game = play cord [ "card"; "ward"; "warm" ] in
-      assert_equal ~printer:show_status Game.Won (Game.status game);
+      assert_equal ~printer:show_status Game.Won (game.Game.status);
       assert_equal ~printer:string_of_int 100 (Game.score game) );
     (* Undo after a guess goes back one word. *)
     ( "guess then undo" >:: fun _ ->
       let game = Game.undo (play cord [ "card" ]) in
-      assert_equal ~printer:show_ladder [ "cold"; "cord" ] (Game.ladder game) );
+      assert_equal ~printer:show_ladder [ "cold"; "cord" ] (game.Game.ladder) );
     (* Guessing after the game ends changes nothing. *)
     ( "guess after winning" >:: fun _ ->
       let game = make won_ladder Game.Won in
@@ -145,15 +145,15 @@ let in_progress_tests =
       | Some (game, word) ->
           assert_equal ~printer:Fun.id "cord" word;
           assert_equal ~printer:show_ladder [ "cold"; "cord" ]
-            (Game.ladder game);
-          assert_equal ~printer:string_of_int 1 (Game.hints_used game) );
+            (game.Game.ladder);
+          assert_equal ~printer:string_of_int 1 (game.Game.hints_used) );
     (* A hint onto the target wins, and the hint still costs 15. *)
     ( "hint wins" >:: fun _ ->
       let game = play (Game.start puzzle) [ "cord"; "card"; "ward" ] in
       match Game.hint dict game with
       | None -> assert_failure "no hint"
       | Some (game, _) ->
-          assert_equal ~printer:show_status Game.Won (Game.status game);
+          assert_equal ~printer:show_status Game.Won (game.Game.status);
           assert_equal ~printer:string_of_int 85 (Game.score game) );
     (* No hint when the target can't be reached. *)
     ( "hint unreachable" >:: fun _ ->
@@ -162,11 +162,11 @@ let in_progress_tests =
     ( "give up" >:: fun _ ->
       let game = Game.give_up dict (play (Game.start puzzle) [ "cord" ]) in
       assert_equal ~printer:show_status (Game.Gave_up won_ladder)
-        (Game.status game) );
+        (game.Game.status) );
     (* With no ladder, the solution is empty. *)
     ( "give up unreachable" >:: fun _ ->
       let game = Game.give_up unreachable (Game.start puzzle) in
-      assert_equal ~printer:show_status (Game.Gave_up []) (Game.status game) );
+      assert_equal ~printer:show_status (Game.Gave_up []) (game.Game.status) );
   ]
 
 let finished_tests =
@@ -183,7 +183,7 @@ let finished_tests =
     ( "give up after winning" >:: fun _ ->
       let game = make won_ladder Game.Won in
       assert_equal ~printer:show_status Game.Won
-        (Game.status (Game.give_up dict game)) );
+        ((Game.give_up dict game).Game.status) );
   ]
 
 let score_tests =

@@ -14,12 +14,6 @@ type t = {
 let start (puzzle : Puzzle.t) : t =
   { puzzle; ladder = [ puzzle.start ]; hints_used = 0; status = In_progress }
 
-(* Getters, since [t] is hidden outside this module. *)
-let puzzle (game : t) : Puzzle.t = game.puzzle
-let ladder (game : t) : string list = game.ladder
-let status (game : t) : status = game.status
-let hints_used (game : t) : int = game.hints_used
-
 (* Adds [word] to the end, and wins if it is the target. *)
 let add_word (game : t) (word : string) : t =
   let status = if word = game.puzzle.target then Won else In_progress in

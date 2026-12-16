@@ -7,27 +7,25 @@ type status =
   | Gave_up of string list  (** A shortest solution from the start word. *)
 [@@deriving yojson]
 
-type t [@@deriving yojson]
-(** [t] is a game. It converts to and from JSON so the browser can store it
-    and send it back with each request, which keeps the server stateless. *)
+type t = private {
+  puzzle : Puzzle.t;  (** The puzzle being played. It never changes. *)
+  ladder : string list;
+      (** Every word played so far, starting with the start word. *)
+  hints_used : int;  (** How many hints the player has asked for. *)
+  status : status;  (** Whether the game is ongoing, won, or abandoned. *)
+}
+[@@deriving yojson]
+(** [t] is a game. Its fields are readable, but [private] keeps anyone outside
+    this module from building one: {!start} is the only way in, and every
+    action returns a new game, so a game can never be in a state the rules did
+    not produce. It converts to and from JSON so the browser can store it and
+    send it back with each request, which keeps the server stateless. *)
 
 val start : Puzzle.t -> t
 (** [start puzzle] is a new game whose ladder is just [puzzle.start]. *)
 
-val puzzle : t -> Puzzle.t
-(** [puzzle game] is the puzzle being played. *)
-
-val ladder : t -> string list
-(** [ladder game] is every word played so far, starting with the start word. *)
-
 val current_word : t -> string
-(** [current_word game] is the last word of [ladder game]. *)
-
-val status : t -> status
-(** [status game] is whether the game is ongoing, won, or abandoned. *)
-
-val hints_used : t -> int
-(** [hints_used game] is how many hints the player has asked for. *)
+(** [current_word game] is the last word of [game.ladder]. *)
 
 val guess : Dictionary.t -> t -> string -> (t, Ladder.step_error) result
 (** [guess dict game word] adds [word] to the ladder if it is a legal step
