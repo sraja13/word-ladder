@@ -168,8 +168,17 @@ We used AI assistance (Claude) for parts of the project:
 - `Api`, `bin/server.ml` and `bin/solve.ml`
 - The front end in `static/`
 - The word filters (`data/offensive.rot13`, `data/uncommon.txt`)
-- Some of the tests, including the guess, hint, give up and new game tests in
-  `test/test_game.ml` and `test/test_api.ml`
+- Most of the test suite, including the guess, hint, give up and new game
+  tests in `test/test_game.ml` and `test/test_api.ml`, the semiring law
+  checks in `test/test_bfs.ml`, and the QCheck properties in
+  `test/test_solver.ml`
+
+To be plain about the scale rather than just the list: this was substantial
+help across most of the project, not an occasional assist. The commit
+messages in the git log describe that work in detail and are a fair record of
+it. What stayed ours is the design in `Design.md`, how we decided to build it
+and the order we went about it in, reviewing and testing every change, and
+the measurements behind the tuning.
 
 We reviewed and tested all of this code and can explain how it works.
 
