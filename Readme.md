@@ -76,13 +76,13 @@ deduplication.
 | [`Ladder`](src/ladder.mli) | **Complete.** The step rules, whole-ladder validation, error messages, JSON | 50 |
 | [`Solver`](src/solver.mli) | **Complete.** `shortest_ladder`, `distance`, `distances_from`, `stats_from`, `best_ladder`, `forgiveness` | 50, 7 of them QCheck |
 | [`Puzzle`](src/puzzle.mli) | **Complete.** The difficulty slider and tables, `hardness`, `generate` for both modes, `custom` | 50 |
-| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, pattern-bucket index, `neighbors`, familiarity weights | 11, 1 of them QCheck |
+| [`Dictionary`](src/dictionary.mli) | **Complete.** Word set, pattern-bucket index, `neighbors`, familiarity weights | 12, 1 of them QCheck |
 | [`Game`](src/game.mli) | **Complete.** Every action, scoring, JSON | 29 |
 | [`Api`](src/api.mli) and [`bin/server.ml`](bin/server.ml) | **Complete.** Every route, request checking and error messages | 28 |
 | [`bin/solve.ml`](bin/solve.ml) | **Complete.** The command line solver, with the same output as the design doc | checked by hand |
 | Front end ([`static/`](static/)) | Home, game and solver pages: guessing, hints, undo, give up, locked letter display, the win and give-up screens, saving to `localStorage` | checked in a browser |
 
-**274 tests, all passing.** Every endpoint in section 2.6 of the design doc
+**275 tests, all passing.** Every endpoint in section 2.6 of the design doc
 was checked with `curl`, the error cases included, and every page has been
 played through in a browser.
 

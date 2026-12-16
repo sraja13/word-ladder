@@ -61,6 +61,17 @@ let test_neighbors _ =
 let test_neighbors_of_unknown_word _ =
   assert_words [ "card"; "cold" ] (Dictionary.neighbors dict "cald")
 
+(* Skips the bucket for one position, so that letter never changes. *)
+let test_neighbors_except _ =
+  (* cold's neighbors are cord, gold and wold. Position 0 drops gold and
+     wold; position 2 drops cord. *)
+  assert_words [ "cord" ] (Dictionary.neighbors_except dict ~position:0 "cold");
+  assert_words [ "gold"; "wold" ]
+    (Dictionary.neighbors_except dict ~position:2 "cold");
+  (* A position past the end skips nothing. *)
+  assert_words [ "cord"; "gold"; "wold" ]
+    (Dictionary.neighbors_except dict ~position:9 "cold")
+
 (* Reads a word file. *)
 let test_load ctxt =
   with_file ctxt "cold\nCord\ndon't\n" (fun path ->
@@ -145,6 +156,7 @@ let series =
        ; "words_of_length" >:: test_words_of_length
        ; "neighbors" >:: test_neighbors
        ; "neighbors of unknown word" >:: test_neighbors_of_unknown_word
+       ; "neighbors_except" >:: test_neighbors_except
        ; "load" >:: test_load
        ; "familiarity" >:: test_familiarity
        ; "load_frequencies" >:: test_load_frequencies

@@ -74,15 +74,28 @@ let words_of_length (dict : t) (n : int) : string list =
   String_set.elements dict.words
   |> List.filter (fun word -> String.length word = n)
 
-(* Words one letter away: everything sharing a pattern with [word]. *)
-let neighbors (dict : t) (word : string) : string list =
-  patterns word
+(* Every word in the buckets of [patterns], except [word] itself. *)
+let words_sharing (dict : t) (word : string) (patterns : Pattern.t list) :
+    string list =
+  patterns
   |> List.concat_map (fun pattern ->
          Pattern_map.find_opt pattern dict.buckets
          |> Option.value ~default:[])
   (* A word is in its own buckets, so remove it. *)
   |> List.filter (fun neighbor -> neighbor <> word)
   |> List.sort String.compare
+
+(* Words one letter away: everything sharing a pattern with [word]. *)
+let neighbors (dict : t) (word : string) : string list =
+  words_sharing dict word (patterns word)
+
+(* The same, but skipping the bucket for [position], so [word]'s letter there
+   never changes. Pattern i is the one missing letter i. *)
+let neighbors_except (dict : t) ~(position : int) (word : string) :
+    string list =
+  patterns word
+  |> List.filteri (fun i _ -> i <> position)
+  |> words_sharing dict word
 
 (* Ranks words by count, 0 being the most used. *)
 let with_frequencies (dict : t) (counts : (string * int) list) : t =

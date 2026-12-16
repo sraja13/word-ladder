@@ -45,3 +45,8 @@ val neighbors : t -> string -> string list
     be in [dict]. Implemented with buckets keyed by a word with one letter
     missing (["co"] before and ["d"] after maps to [["cold"; "cord"]]), so it
     takes O(L log n) for a word of length L. *)
+
+val neighbors_except : t -> position:int -> string -> string list
+(** [neighbors_except dict ~position word] is the words of
+    [neighbors dict word] that keep [word]'s letter at [position] (counted
+    from 0). It skips that position's bucket instead of filtering. *)

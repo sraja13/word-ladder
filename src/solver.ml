@@ -11,12 +11,21 @@ end)
 (* The one edge function every search below uses. The lock is applied here,
    once, rather than at each call site: a word that breaks the lock is in no
    neighbor list, so no search reaches it, and a search under a lock explores
-   only the sub-graph of words that respect it. Note the direction. The filter
+   only the sub-graph of words that respect it. Note the direction. The check
    is on the words handed back, not on [word] itself, which may well break the
    lock and still have neighbors that do not; `ends_respect_lock` is what
    settles the one word a neighbor list can never vouch for. *)
 let neighbors dict ~lock word =
-  List.filter (Ladder.respects_lock ~lock) (Dictionary.neighbors dict word)
+  match lock with
+  | None -> Dictionary.neighbors dict word
+  (* [word] has the locked letter, so only changing that position can break
+     the lock: skip that bucket instead of filtering. *)
+  | Some { Ladder.position; _ } when Ladder.respects_lock ~lock word ->
+      Dictionary.neighbors_except dict ~position word
+  (* [word] breaks the lock itself. No search hands one in, but the
+     interface allows it, so filter the neighbors instead. *)
+  | Some _ ->
+      List.filter (Ladder.respects_lock ~lock) (Dictionary.neighbors dict word)
 
 (* A ladder's words must all respect the lock, and `neighbors` guarantees that
    for every word it hands back, which leaves only the two ends to check. The
