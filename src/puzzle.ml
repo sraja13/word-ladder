@@ -302,16 +302,15 @@ let generate ~full ~common rating mode rng =
     in
     (* Ties go to the candidate already chosen, and the list was shuffled, so
        a tie is broken at random rather than alphabetically. *)
-    let closer best (target, s, rating) =
-      match best with
-      | Some (_, _, chosen)
-        when Float.abs (chosen -. aim) <= Float.abs (rating -. aim) ->
-          best
-      | _ -> Some (target, s, rating)
+    let closer (((_, _, chosen) as best) : string * Solver.stats * float)
+        ((_, _, rating) as candidate) =
+      if Float.abs (chosen -. aim) <= Float.abs (rating -. aim) then best
+      else candidate
     in
-    match List.fold_left closer None rated with
-    | None -> None
-    | Some (target, (s : Solver.stats), _) ->
+    match rated with
+    | [] -> None
+    | first :: rest ->
+        let target, (s : Solver.stats), _ = List.fold_left closer first rest in
         Some { start; target; difficulty; optimal_steps = s.distance; lock }
   in
   let rec try_starts ~familiarity_floor n =
